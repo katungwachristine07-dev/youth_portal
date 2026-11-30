@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Youth Hub & Member Portal</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Youth Hub</h1>
+    <div id="auth-controls"></div>
+  </header>
+
+  <main class="container">
+    <section id="auth-panel" class="card">
+      <h2>Member Sign In / Join</h2>
+      <form id="auth-form">
+        <input type="text" id="full-name" placeholder="Full Name (for new members)" />
+        <input type="text" id="phone" placeholder="Phone Number (optional)" />
+        <input type="email" id="email" placeholder="Email address" required />
+        <input type="password" id="password" placeholder="Password (6+ chars)" required />
+        <div class="row">
+          <button type="submit" data-mode="login">Sign In</button>
+          <button type="button" id="signup-btn">Create Account</button>
+        </div>
+      </form>
+      <p id="status-msg" class="muted"></p>
+    </section>
+
+    <section id="member-dashboard" class="card hidden">
+      <h2>Member Dashboard</h2>
+      <p id="member-greeting"></p>
+      <button type="button" id="signout-btn">Sign Out</button>
+    </section>
+
+    <section class="card">
+      <h2>Announcements</h2>
+      <div id="announcements-list"></div>
+    </section>
+
+    <section class="card">
+      <h2>Upcoming Events & RSVPs</h2>
+      <div id="events-list"></div>
+    </section>
+  </main>
+</body>
+</html>
