@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Youth Hub & Member Portal</title>
+  <title>Youth Hub &amp; Member Portal</title>
   <link rel="stylesheet" href="styles.css" />
   <script type="module" src="app.js"></script>
 </head>
@@ -35,13 +35,48 @@
       <button type="button" id="signout-btn">Sign Out</button>
     </section>
 
+    <section id="admin-panel" class="card admin-panel" style="display: none;">
+      <h2>Admin Dashboard</h2>
+      <p id="admin-status" class="muted"></p>
+
+      <div class="admin-grid">
+        <form id="announcement-form" class="admin-card">
+          <h3>Post Announcement</h3>
+          <label for="announcement-title">Title</label>
+          <input id="announcement-title" type="text" required placeholder="Weekly Youth Check-in" />
+
+          <label for="announcement-body">Message</label>
+          <textarea id="announcement-body" rows="3" required placeholder="Share updates with members..."></textarea>
+
+          <button type="submit">Publish Announcement</button>
+        </form>
+
+        <form id="event-form" class="admin-card">
+          <h3>Create Event</h3>
+          <label for="event-title">Event Title</label>
+          <input id="event-title" type="text" required placeholder="Community Tech Workshop" />
+
+          <label for="event-date">Date &amp; Time</label>
+          <input id="event-date" type="datetime-local" required />
+
+          <label for="event-location">Location</label>
+          <input id="event-location" type="text" required placeholder="Youth Hub Hall / Online" />
+
+          <label for="event-description">Description</label>
+          <textarea id="event-description" rows="2" required placeholder="Event details..."></textarea>
+
+          <button type="submit">Create Event</button>
+        </form>
+      </div>
+    </section>
+
     <section class="card">
       <h2>Announcements</h2>
       <div id="announcements-list"></div>
     </section>
 
     <section class="card">
-      <h2>Upcoming Events & RSVPs</h2>
+      <h2>Upcoming Events &amp; RSVPs</h2>
       <div id="events-list"></div>
     </section>
   </main>

@@ -14,6 +14,33 @@ const signoutBtn = document.getElementById('signout-btn');
 const announcementsList = document.getElementById('announcements-list');
 const eventsList = document.getElementById('events-list');
 
+const adminPanel = document.getElementById('admin-panel');
+const adminStatus = document.getElementById('admin-status');
+const announcementForm = document.getElementById('announcement-form');
+const eventForm = document.getElementById('event-form');
+
+async function syncAdminPanel(session) {
+  if (!adminPanel) return;
+
+  if (!session?.user) {
+    adminPanel.style.display = 'none';
+    return;
+  }
+
+  const { data: profile, error } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', session.user.id)
+    .single();
+
+  if (error || profile?.role !== 'admin') {
+    adminPanel.style.display = 'none';
+    return;
+  }
+
+  adminPanel.style.display = 'block';
+}
+
 async function refreshUI() {
   const { data: { session } } = await supabase.auth.getSession();
   const user = session?.user ?? null;
@@ -33,6 +60,7 @@ async function refreshUI() {
     greetingEl.textContent = '';
   }
 
+  await syncAdminPanel(session);
   await loadAnnouncements();
   await loadEvents(user);
 }
@@ -97,6 +125,7 @@ async function loadEvents(user) {
       }).join('')
     : '<p class="muted">No upcoming events.</p>';
 }
+
 authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   statusMsg.textContent = 'Signing in...';
@@ -105,6 +134,55 @@ authForm.addEventListener('submit', async (e) => {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   statusMsg.textContent = error ? error.message : 'Signed in.';
   await refreshUI();
+});
+
+announcementForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  adminStatus.textContent = 'Publishing announcement...';
+
+  const title = document.getElementById('announcement-title').value.trim();
+  const body = document.getElementById('announcement-body').value.trim();
+
+  const { error } = await supabase
+    .from('announcements')
+    .insert([{ title, body, is_public: true }]);
+
+  if (error) {
+    adminStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  announcementForm.reset();
+  adminStatus.textContent = 'Announcement published.';
+  await loadAnnouncements();
+});
+
+eventForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  adminStatus.textContent = 'Creating event...';
+
+  const title = document.getElementById('event-title').value.trim();
+  const eventDate = document.getElementById('event-date').value;
+  const location = document.getElementById('event-location').value.trim();
+  const description = document.getElementById('event-description').value.trim();
+
+  const { error } = await supabase
+    .from('events')
+    .insert([{
+      title,
+      event_date: new Date(eventDate).toISOString(),
+      location,
+      description
+    }]);
+
+  if (error) {
+    adminStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  eventForm.reset();
+  adminStatus.textContent = 'Event created.';
+  await loadEvents((await supabase.auth.getSession()).data.session?.user ?? null);
 });
 
 signupBtn.addEventListener('click', async () => {
