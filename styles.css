@@ -24,7 +24,8 @@ body {
   line-height: 1.5;
 }
 
-.hidden {
+.hidden,
+.topic-view.hidden {
   display: none !important;
 }
 
