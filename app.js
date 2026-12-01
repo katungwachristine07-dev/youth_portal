@@ -85,36 +85,73 @@ async function loadEvents(user) {
     return;
   }
 
-  let myRsvpEventIds = new Set();
-  if (user) {
-    const { data: rsvps, error: rsvpError } = await supabase
-      .from('event_rsvps')
-      .select('event_id')
-      .eq('member_id', user.id);
-    if (!rsvpError) {
-      myRsvpEventIds = new Set((rsvps || []).map(r => r.event_id));
-    }
+  // Fetch all RSVPs to calculate headcounts and track the current user's RSVPs
+  const { data: allRsvps, error: rsvpError } = await supabase
+    .from('event_rsvps')
+    .select('event_id, member_id, status');
+
+  const rsvpList = rsvpError ? [] : (allRsvps || []);
+  const myRsvpEventIds = new Set(
+    user ? rsvpList.filter(r => r.member_id === user.id).map(r => r.event_id) : []
+  );
+
+  // Map member profiles for admin attendee view
+  let profilesById = new Map();
+  if (isAdmin && rsvpList.length > 0) {
+    const memberIds = [...new Set(rsvpList.map(r => r.member_id))];
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, full_name, phone')
+      .in('id', memberIds);
+
+    (profiles || []).forEach(p => profilesById.set(p.id, p));
   }
 
   eventsList.innerHTML = events.length
     ? events.map(ev => {
+        const eventRsvps = rsvpList.filter(r => r.event_id === ev.id);
+        const goingCount = eventRsvps.length;
         const going = myRsvpEventIds.has(ev.id);
+
         const actionBtn = !user
           ? `<span class="muted">Sign in to RSVP</span>`
           : going
             ? `<button type="button" data-cancel-rsvp="${ev.id}">Cancel RSVP</button>`
             : `<button type="button" data-rsvp="${ev.id}">RSVP Going</button>`;
+
         const deleteBtn = isAdmin
           ? `<button type="button" data-delete-event="${ev.id}">Delete Event</button>`
           : '';
+
+        let attendeeSection = '';
+        if (isAdmin) {
+          const attendeeItems = eventRsvps.length
+            ? eventRsvps.map(r => {
+                const p = profilesById.get(r.member_id);
+                const name = p?.full_name || 'Unnamed Member';
+                const phone = p?.phone ? ` — ${p.phone}` : '';
+                return `<li>${name}${phone}</li>`;
+              }).join('')
+            : '<li class="muted">No RSVPs yet.</li>';
+
+          attendeeSection = `
+            <details style="margin-top: 8px;">
+              <summary style="cursor: pointer;"><strong>Admin: View Attendees (${goingCount})</strong></summary>
+              <ul style="margin: 6px 0 0 18px;">${attendeeItems}</ul>
+            </details>
+          `;
+        }
+
         return `
           <div class="item">
             <strong>${ev.title}</strong> — <span class="muted">${ev.location} (${new Date(ev.event_date).toLocaleString()})</span>
             <p>${ev.description || ''}</p>
+            <p class="muted"><strong>Going:</strong> ${goingCount}</p>
             <div class="row">
               ${actionBtn}
               ${deleteBtn}
             </div>
+            ${attendeeSection}
           </div>
         `;
       }).join('')
