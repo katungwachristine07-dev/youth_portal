@@ -103,7 +103,7 @@
             <div id="announcements-list"></div>
           </div>
 
-          <!-- Topic: Events & RSVPs -->
+          <!-- Topic: Events & RSVPs (Visible to Members & All Users) -->
           <div id="topic-events" class="card topic-view hidden">
             <h2>Upcoming Events, Transport Fees &amp; RSVPs</h2>
             <div id="events-list"></div>
@@ -146,7 +146,7 @@
             </div>
           </div>
 
-          <!-- Topic: Secretary Desk -->
+          <!-- Topic: Secretary Desk (Secretary, Vice Secretary, Moderator, Vice Moderator Only) -->
           <div id="topic-secretary" class="card topic-view hidden">
             <div id="secretary-panel" style="display: none;">
               <h2>Secretary &amp; Vice Secretary Workspace</h2>
@@ -167,7 +167,31 @@
 
               <hr class="divider" />
 
-              <h3>Register Member Record</h3>
+              <h3>Register &amp; Post Event Attendance List</h3>
+              <p class="muted">Record people attending an event (from RSVPs or walk-ins) and post the attendance list to the Events page for everyone to view.</p>
+              <form id="event-attendance-form" class="stack">
+                <label for="attendance-event-id">Select Event</label>
+                <select id="attendance-event-id" required></select>
+
+                <label for="attendance-member-select">Pick Existing Member (optional)</label>
+                <select id="attendance-member-select"></select>
+
+                <label for="attendance-person-name">Attendee Full Name (or custom/walk-in name)</label>
+                <input id="attendance-person-name" type="text" placeholder="e.g. Jane Doe" />
+
+                <label for="attendance-person-phone">Attendee Phone (optional)</label>
+                <input id="attendance-person-phone" type="tel" placeholder="e.g. 0712345678" />
+
+                <div class="row">
+                  <button type="submit" class="btn-primary">Add to Event Attendance List</button>
+                  <button type="button" id="post-event-attendance-btn" class="btn-crimson">Post Attendance List to Events</button>
+                </div>
+              </form>
+              <div id="attendance-draft-list" style="margin-top: 12px;"></div>
+
+              <hr class="divider" />
+
+              <h3>Register Member Record (Web &amp; Recorded Members — Hidden From Regular Members)</h3>
               <form id="member-record-form" class="stack">
                 <label for="member-reg-name">Member Full Name</label>
                 <input id="member-reg-name" type="text" required placeholder="Member name" />
@@ -175,10 +199,10 @@
                 <label for="member-reg-phone">Phone Number</label>
                 <input id="member-reg-phone" type="tel" placeholder="Phone number" />
 
-                <label for="member-reg-type">Member Status Type</label>
+                <label for="member-reg-type">Record Source / Member Type</label>
                 <select id="member-reg-type">
-                  <option value="new">New Member</option>
-                  <option value="old">Old Member</option>
+                  <option value="new">New Member (Recorded)</option>
+                  <option value="old">Old Member (Recorded)</option>
                 </select>
 
                 <button type="submit" class="btn-primary">Save Member Record</button>
@@ -186,7 +210,7 @@
 
               <p id="secretary-status" class="status-text"></p>
 
-              <h3>Member Records Directory</h3>
+              <h3>Registered Members Directory (Secretariat &amp; Oversight Only)</h3>
               <div id="member-records-list"></div>
             </div>
           </div>

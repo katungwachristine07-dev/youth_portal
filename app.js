@@ -73,6 +73,14 @@ const minutesForm = document.getElementById('minutes-form');
 const memberRecordForm = document.getElementById('member-record-form');
 const memberRecordsList = document.getElementById('member-records-list');
 
+const eventAttendanceForm = document.getElementById('event-attendance-form');
+const attendanceEventSelect = document.getElementById('attendance-event-id');
+const attendanceMemberSelect = document.getElementById('attendance-member-select');
+const attendancePersonNameInput = document.getElementById('attendance-person-name');
+const attendancePersonPhoneInput = document.getElementById('attendance-person-phone');
+const postEventAttendanceBtn = document.getElementById('post-event-attendance-btn');
+const attendanceDraftList = document.getElementById('attendance-draft-list');
+
 const treasurerPanel = document.getElementById('treasurer-panel');
 const treasurerStatus = document.getElementById('treasurer-status');
 const paymentForm = document.getElementById('payment-form');
@@ -94,6 +102,9 @@ let isLeader = false;
 let canManageSecretariat = false;
 let canDeleteItems = false;
 let activeTopic = 'announcements';
+let cachedEvents = [];
+let cachedProfiles = [];
+let attendanceDraftByEvent = new Map();
 
 function syncRolePasscodeField() {
   if (!signupRoleSelect || !leaderPasscodeInput) return;
@@ -213,6 +224,8 @@ async function refreshUI() {
   }
   if (canManageSecretariat) {
     await loadMemberRecords();
+    populateAttendanceControls();
+    renderAttendanceDraftList();
   }
   if (['treasurer', 'moderator', 'vice_moderator'].includes(currentRole)) {
     await populatePaymentDropdowns();
@@ -272,6 +285,8 @@ async function loadEvents(user) {
     return;
   }
 
+  cachedEvents = events || [];
+
   const { data: allRsvps } = await supabase
     .from('event_rsvps')
     .select('event_id, member_id, status, rsvp_status');
@@ -298,8 +313,8 @@ async function loadEvents(user) {
   const canPublishAttendees = canManageSecretariat;
   const canEditTransport = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
 
-  eventsList.innerHTML = events.length
-    ? events.map(ev => {
+  eventsList.innerHTML = cachedEvents.length
+    ? cachedEvents.map(ev => {
         const eventRsvps = rsvpList.filter(r => r.event_id === ev.id);
         const goingCount = eventRsvps.length;
         const confirmedCount = eventRsvps.filter(r => r.rsvp_status === 'confirmed').length;
@@ -326,18 +341,20 @@ async function loadEvents(user) {
           ? `<button type="button" data-edit-transport="${ev.id}" data-current-fee="${ev.transport_fee ?? 0}" data-current-notes="${encodeURIComponent(ev.transport_notes || '')}">Set Transport Fee</button>`
           : '';
 
+        // Posted Event Attendance List — visible to everyone including members
         let publicAttendeesHtml = '';
         if (ev.attendees_published && Array.isArray(ev.published_attendees) && ev.published_attendees.length > 0) {
           publicAttendeesHtml = `
-            <div style="margin-top: 8px;">
-              <strong>Confirmed Attending Members (${ev.published_attendees.length}):</strong>
-              <ul style="margin: 4px 0 0 18px;">
+            <div style="margin-top: 10px; padding: 10px 12px; background: #eef4fc; border-left: 4px solid #16498a; border-radius: 6px;">
+              <strong>Posted Event Attendance List (${ev.published_attendees.length}):</strong>
+              <ul style="margin: 6px 0 0 18px;">
                 ${ev.published_attendees.map(att => `<li>${att.full_name}${att.phone ? ` (${att.phone})` : ''}</li>`).join('')}
               </ul>
             </div>
           `;
         }
 
+        // Leader RSVP recording view — strictly for Secretary, Vice Secretary, Moderator, Vice Moderator
         let leaderRsvpSection = '';
         if (canConfirmRsvp) {
           const rowsHtml = eventRsvps.length
@@ -358,7 +375,7 @@ async function loadEvents(user) {
 
           leaderRsvpSection = `
             <details style="margin-top: 8px;">
-              <summary style="cursor: pointer;"><strong>Leader RSVP Management (${confirmedCount}/${goingCount} Confirmed)</strong></summary>
+              <summary style="cursor: pointer;"><strong>Secretariat RSVP Recording (${confirmedCount}/${goingCount} Confirmed)</strong></summary>
               <ul style="margin: 6px 0 0 18px;">${rowsHtml}</ul>
             </details>
           `;
@@ -406,8 +423,13 @@ async function loadMinutes() {
     : '<p class="muted">No meeting minutes posted yet.</p>';
 }
 
+// Registered Members Directory — only called for Secretary, Vice Secretary, Moderator, Vice Moderator
 async function loadMemberRecords() {
-  if (!memberRecordsList) return;
+  if (!canManageSecretariat || !memberRecordsList) {
+    if (memberRecordsList) memberRecordsList.innerHTML = '';
+    return;
+  }
+
   const { data, error } = await supabase
     .from('profiles')
     .select('id, full_name, phone, role, is_active')
@@ -418,20 +440,161 @@ async function loadMemberRecords() {
     return;
   }
 
-  memberRecordsList.innerHTML = (data || []).map(p => `
-    <div class="item">
-      <strong>${p.full_name || 'Unnamed'}</strong> <span class="muted">(${p.role})</span>
-      ${p.phone ? `<span class="muted"> — ${p.phone}</span>` : ''}
-      <span> — <strong>${p.is_active === false ? 'Non-Active' : 'Active'}</strong></span>
-      <div class="row" style="margin-top: 6px;">
-        <button type="button" data-toggle-active="${p.id}" data-next-active="${p.is_active === false ? 'true' : 'false'}">
-          ${p.is_active === false ? 'Mark Active' : 'Mark Non-Active'}
-        </button>
-        <button type="button" data-delete-member-record="${p.id}">Remove Record</button>
-      </div>
-    </div>
-  `).join('');
+  cachedProfiles = data || [];
+
+  memberRecordsList.innerHTML = cachedProfiles.length
+    ? cachedProfiles.map(p => `
+        <div class="item">
+          <strong>${p.full_name || 'Unnamed'}</strong> <span class="muted">(${p.role})</span>
+          ${p.phone ? `<span class="muted"> — ${p.phone}</span>` : ''}
+          <span> — <strong>${p.is_active === false ? 'Non-Active' : 'Active'}</strong></span>
+          <div class="row" style="margin-top: 6px;">
+            <button type="button" data-toggle-active="${p.id}" data-next-active="${p.is_active === false ? 'true' : 'false'}">
+              ${p.is_active === false ? 'Mark Active' : 'Mark Non-Active'}
+            </button>
+            <button type="button" data-delete-member-record="${p.id}">Remove Record</button>
+          </div>
+        </div>
+      `).join('')
+    : '<p class="muted">No registered member records yet.</p>';
 }
+
+function populateAttendanceControls() {
+  if (!attendanceEventSelect || !attendanceMemberSelect) return;
+
+  const previousEventId = attendanceEventSelect.value;
+  attendanceEventSelect.innerHTML = cachedEvents.length
+    ? cachedEvents.map(ev => `<option value="${ev.id}">${ev.title}</option>`).join('')
+    : '<option value="">No events available</option>';
+
+  if (previousEventId && [...attendanceEventSelect.options].some(o => o.value === previousEventId)) {
+    attendanceEventSelect.value = previousEventId;
+  }
+
+  attendanceMemberSelect.innerHTML =
+    '<option value="">-- Custom / Walk-In Attendee Name Below --</option>' +
+    cachedProfiles.map(p => `<option value="${p.id}">${p.full_name || p.id}${p.phone ? ` (${p.phone})` : ''}</option>`).join('');
+}
+
+function getAttendanceListForEvent(eventId) {
+  const numericId = Number(eventId);
+  if (!attendanceDraftByEvent.has(numericId)) {
+    const ev = cachedEvents.find(item => Number(item.id) === numericId);
+    const seedList = Array.isArray(ev?.published_attendees)
+      ? ev.published_attendees.map(att => ({
+          full_name: att.full_name || 'Member',
+          phone: att.phone || ''
+        }))
+      : [];
+    attendanceDraftByEvent.set(numericId, seedList);
+  }
+  return attendanceDraftByEvent.get(numericId) || [];
+}
+
+function renderAttendanceDraftList() {
+  if (!attendanceDraftList || !attendanceEventSelect) return;
+  const evId = Number(attendanceEventSelect.value);
+  if (!evId) {
+    attendanceDraftList.innerHTML = '<p class="muted">Create an event first to register an attendance list.</p>';
+    return;
+  }
+
+  const list = getAttendanceListForEvent(evId);
+  attendanceDraftList.innerHTML = `
+    <strong>Event Attendance List Queue (${list.length}):</strong>
+    ${list.length
+      ? `<ul style="margin: 6px 0 0 18px;">
+          ${list.map((person, idx) => `
+            <li style="margin-bottom: 4px;">
+              ${person.full_name}${person.phone ? ` (${person.phone})` : ''}
+              <button type="button" data-remove-attendance-idx="${idx}" style="margin-left: 8px; padding: 3px 8px; font-size: 0.8rem;">Remove</button>
+            </li>
+          `).join('')}
+        </ul>`
+      : '<p class="muted">No attendees added to this list yet.</p>'}
+  `;
+}
+
+attendanceEventSelect?.addEventListener('change', () => {
+  renderAttendanceDraftList();
+});
+
+attendanceMemberSelect?.addEventListener('change', () => {
+  const selectedId = attendanceMemberSelect.value;
+  if (!selectedId) return;
+  const found = cachedProfiles.find(p => String(p.id) === String(selectedId));
+  if (found) {
+    if (attendancePersonNameInput) attendancePersonNameInput.value = found.full_name || '';
+    if (attendancePersonPhoneInput) attendancePersonPhoneInput.value = found.phone || '';
+  }
+});
+
+eventAttendanceForm?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!canManageSecretariat) return;
+
+  const evId = Number(attendanceEventSelect?.value);
+  if (!evId) {
+    secretaryStatus.textContent = 'Please select an event first.';
+    return;
+  }
+
+  const nameVal = attendancePersonNameInput?.value.trim() || '';
+  const phoneVal = attendancePersonPhoneInput?.value.trim() || '';
+  if (!nameVal) {
+    secretaryStatus.textContent = 'Please select a member or enter an attendee name.';
+    return;
+  }
+
+  const currentList = getAttendanceListForEvent(evId);
+  currentList.push({ full_name: nameVal, phone: phoneVal });
+  attendanceDraftByEvent.set(evId, currentList);
+
+  if (attendancePersonNameInput) attendancePersonNameInput.value = '';
+  if (attendancePersonPhoneInput) attendancePersonPhoneInput.value = '';
+  if (attendanceMemberSelect) attendanceMemberSelect.value = '';
+
+  secretaryStatus.textContent = `Added ${nameVal} to event attendance list. Click "Post Attendance List to Events" to publish.`;
+  renderAttendanceDraftList();
+});
+
+attendanceDraftList?.addEventListener('click', (e) => {
+  const idxAttr = e.target.getAttribute('data-remove-attendance-idx');
+  if (idxAttr === null || !canManageSecretariat) return;
+  const evId = Number(attendanceEventSelect?.value);
+  const currentList = getAttendanceListForEvent(evId);
+  currentList.splice(Number(idxAttr), 1);
+  attendanceDraftByEvent.set(evId, currentList);
+  renderAttendanceDraftList();
+});
+
+postEventAttendanceBtn?.addEventListener('click', async () => {
+  if (!canManageSecretariat) return;
+  const evId = Number(attendanceEventSelect?.value);
+  if (!evId) {
+    secretaryStatus.textContent = 'Please select an event first.';
+    return;
+  }
+
+  const attendeeList = getAttendanceListForEvent(evId);
+  secretaryStatus.textContent = 'Posting event attendance list...';
+
+  const { error } = await supabase
+    .from('events')
+    .update({
+      attendees_published: true,
+      published_attendees: attendeeList
+    })
+    .eq('id', evId);
+
+  if (error) {
+    secretaryStatus.textContent = `Error posting attendance list: ${error.message}`;
+    return;
+  }
+
+  secretaryStatus.textContent = `Posted ${attendeeList.length} attendee(s) to the Events & RSVPs list.`;
+  await loadEvents((await supabase.auth.getSession()).data.session?.user ?? null);
+});
 
 async function populatePaymentDropdowns() {
   if (!paymentMemberSelect || !paymentEventSelect) return;
@@ -682,6 +845,7 @@ minutesForm?.addEventListener('submit', async (e) => {
 
 memberRecordForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if (!canManageSecretariat) return;
   secretaryStatus.textContent = 'Saving member record...';
 
   const fullName = document.getElementById('member-reg-name').value.trim();
@@ -706,9 +870,11 @@ memberRecordForm?.addEventListener('submit', async (e) => {
   memberRecordForm.reset();
   secretaryStatus.textContent = 'Member record saved.';
   await loadMemberRecords();
+  populateAttendanceControls();
 });
 
 memberRecordsList?.addEventListener('click', async (e) => {
+  if (!canManageSecretariat) return;
   const toggleId = e.target.getAttribute('data-toggle-active');
   const nextActive = e.target.getAttribute('data-next-active');
   const deleteMemberId = e.target.getAttribute('data-delete-member-record');
