@@ -52,6 +52,7 @@ const signoutBtn = document.getElementById('signout-btn');
 const sidebarNav = document.getElementById('sidebar-nav');
 const topicButtons = [...document.querySelectorAll('.nav-topic[data-topic]')];
 const topicViews = {
+  home: document.getElementById('topic-home'),
   announcements: document.getElementById('topic-announcements'),
   events: document.getElementById('topic-events'),
   minutes: document.getElementById('topic-minutes'),
@@ -65,6 +66,10 @@ const topicViews = {
   'treasurer-payments': document.getElementById('topic-treasurer-payments'),
   oversight: document.getElementById('topic-oversight')
 };
+
+// Home elements
+const homeOverviewCards = document.getElementById('home-overview-cards');
+const homeQuickLinks = document.getElementById('home-quick-links');
 
 // Role-specific sections
 const oversightPanel = document.getElementById('oversight-panel');
@@ -130,7 +135,7 @@ let isLeader = false;
 let canManageSecretariat = false;
 let canManageFinance = false;
 let canDeleteItems = false;
-let activeTopic = 'announcements';
+let activeTopic = 'home';
 let cachedEvents = [];
 let cachedProfiles = [];
 let attendanceDraftByEvent = new Map();
@@ -156,7 +161,7 @@ signupRoleSelect?.addEventListener('change', syncRolePasscodeField);
 syncRolePasscodeField();
 
 function isTopicAllowed(topicKey, user) {
-  if (topicKey === 'announcements' || topicKey === 'events') return true;
+  if (topicKey === 'home' || topicKey === 'announcements' || topicKey === 'events') return true;
   if (topicKey === 'minutes' || topicKey === 'financial-reports') return Boolean(user);
   if (topicKey === 'os') return ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
   if (
@@ -178,7 +183,7 @@ function isTopicAllowed(topicKey, user) {
 }
 
 function selectTopic(topicKey, user) {
-  const targetTopic = isTopicAllowed(topicKey, user) ? topicKey : 'announcements';
+  const targetTopic = isTopicAllowed(topicKey, user) ? topicKey : 'home';
   activeTopic = targetTopic;
 
   topicButtons.forEach(btn => {
@@ -199,6 +204,45 @@ sidebarNav?.addEventListener('click', async (e) => {
   const { data: { session } } = await supabase.auth.getSession();
   selectTopic(topicKey, session?.user ?? null);
 });
+
+homeQuickLinks?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-jump-topic]');
+  if (!btn) return;
+  const topicKey = btn.getAttribute('data-jump-topic');
+  const { data: { session } } = await supabase.auth.getSession();
+  selectTopic(topicKey, session?.user ?? null);
+});
+
+function renderHomeOverview(user, announcementsCount, eventsCount) {
+  if (!homeOverviewCards || !homeQuickLinks) return;
+
+  const roleText = ROLE_LABELS[currentRole] || currentRole;
+  const accountLine = canManageFinance || ['moderator', 'vice_moderator'].includes(currentRole)
+    ? ` | <strong>Total Account Money:</strong> ${latestFinancialSnapshot.totalAccountMoney.toFixed(2)}`
+    : '';
+
+  homeOverviewCards.innerHTML = `
+    <p><strong>Parish / Community:</strong> Our Lady of the Holy Rosary</p>
+    <p class="muted">
+      <strong>Role:</strong> ${roleText} |
+      <strong>Announcements:</strong> ${announcementsCount} |
+      <strong>Events:</strong> ${eventsCount}${accountLine}
+    </p>
+  `;
+
+  const allowedButtons = topicButtons.filter(btn => {
+    const key = btn.getAttribute('data-topic');
+    return key !== 'home' && isTopicAllowed(key, user);
+  });
+
+  homeQuickLinks.innerHTML = allowedButtons
+    .map(btn => {
+      const key = btn.getAttribute('data-topic');
+      const label = btn.textContent.trim();
+      return `<button type="button" data-jump-topic="${key}">${label}</button>`;
+    })
+    .join('');
+}
 
 function setRolePanels(user) {
   const canOversight = ['moderator', 'vice_moderator'].includes(currentRole);
@@ -267,13 +311,13 @@ async function refreshUI() {
     dashboard?.classList.add('hidden');
     if (greetingEl) greetingEl.textContent = '';
     if (roleBadgeEl) roleBadgeEl.textContent = '';
-    activeTopic = 'announcements';
+    activeTopic = 'home';
   }
 
   setRolePanels(user);
 
-  await loadAnnouncements();
-  await loadEvents(user);
+  const announcements = await loadAnnouncements();
+  const events = await loadEvents(user);
 
   if (user) {
     await loadMinutes();
@@ -295,6 +339,8 @@ async function refreshUI() {
   if (currentRole === 'moderator') {
     await loadLeaderPasscode();
   }
+
+  renderHomeOverview(user, announcements.length, events.length);
 }
 
 async function loadLeaderPasscode() {
@@ -318,11 +364,12 @@ async function loadAnnouncements() {
 
   if (error) {
     announcementsList.innerHTML = `<p class="muted">Could not load announcements.</p>`;
-    return;
+    return [];
   }
 
-  announcementsList.innerHTML = data.length
-    ? data.map(a => `
+  const rows = data || [];
+  announcementsList.innerHTML = rows.length
+    ? rows.map(a => `
         <div class="item">
           <strong>${a.title}</strong> <span class="muted">${a.is_public ? '(Public)' : '(Members Only)'}</span>
           <p>${a.body}</p>
@@ -330,6 +377,8 @@ async function loadAnnouncements() {
         </div>
       `).join('')
     : '<p class="muted">No announcements yet.</p>';
+
+  return rows;
 }
 
 async function loadEvents(user) {
@@ -340,7 +389,7 @@ async function loadEvents(user) {
 
   if (error) {
     eventsList.innerHTML = `<p class="muted">Could not load events.</p>`;
-    return;
+    return [];
   }
 
   cachedEvents = events || [];
@@ -455,6 +504,8 @@ async function loadEvents(user) {
         `;
       }).join('')
     : '<p class="muted">No upcoming events.</p>';
+
+  return cachedEvents;
 }
 
 async function loadMinutes() {
@@ -479,7 +530,6 @@ async function loadMinutes() {
     : '<p class="muted">No meeting minutes posted yet.</p>';
 }
 
-// Published Transaction Reports — readable by all signed-in members
 async function loadFinancialReports() {
   if (!financialReportsList) return;
   const { data, error } = await supabase

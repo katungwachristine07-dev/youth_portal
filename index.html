@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Youth Hub Portal</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <title>Our Lady of the Holy Rosary — Youth Hub Portal</title>
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-accent" aria-hidden="true"></span>
-        <h1>Youth Hub</h1>
+        <h1>Our Lady of the Holy Rosary</h1>
       </div>
       <span class="topbar-tag">Community &amp; Leadership Portal</span>
     </div>
@@ -71,7 +71,8 @@
         <aside id="portal-sidebar" class="card sidebar" aria-label="Dashboard Topics">
           <div class="sidebar-header">Topics</div>
           <nav id="sidebar-nav" class="sidebar-nav">
-            <button type="button" class="nav-topic active" data-topic="announcements">Announcements</button>
+            <button type="button" class="nav-topic active" data-topic="home">Home</button>
+            <button type="button" class="nav-topic" data-topic="announcements">Announcements</button>
             <button type="button" class="nav-topic" data-topic="events">Events &amp; RSVPs</button>
             <button type="button" class="nav-topic hidden" data-topic="minutes" data-requires-auth="true">Meeting Minutes</button>
             <button type="button" class="nav-topic hidden" data-topic="financial-reports" data-requires-auth="true">Financial Reports</button>
@@ -88,8 +89,17 @@
 
         <!-- Active Sub-Page Workspace -->
         <div id="portal-workspace" class="workspace">
+          <!-- Topic: Home -->
+          <div id="topic-home" class="card topic-view">
+            <h2>Home — Our Lady of the Holy Rosary</h2>
+            <p class="muted">Welcome to the Our Lady of the Holy Rosary community &amp; leadership portal. Use the sidebar or shortcuts below to open a section.</p>
+            <div id="home-overview-cards" class="item"></div>
+            <h3>Quick Navigation</h3>
+            <div id="home-quick-links" class="row"></div>
+          </div>
+
           <!-- Topic: Announcements -->
-          <div id="topic-announcements" class="card topic-view">
+          <div id="topic-announcements" class="card topic-view hidden">
             <h2>Announcements</h2>
             <div id="announcement-composer-wrap" style="display: none;">
               <h3>Post Announcement</h3>
@@ -362,6 +372,6 @@
     </section>
   </main>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>
