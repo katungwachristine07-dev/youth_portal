@@ -19,6 +19,14 @@
       <form id="auth-form">
         <input type="text" id="full-name" placeholder="Full Name (for new members)" />
         <input type="text" id="phone" placeholder="Phone Number (optional)" />
+
+        <label for="signup-role">Account Role (locked after sign-up)</label>
+        <select id="signup-role">
+          <option value="member">Member</option>
+          <option value="admin">Leader (Admin)</option>
+        </select>
+        <small class="muted">Select your role once when creating an account. Roles cannot be changed afterward.</small>
+
         <input type="email" id="email" placeholder="Email address" required />
         <input type="password" id="password" placeholder="Password (6+ chars)" required />
         <div class="row">

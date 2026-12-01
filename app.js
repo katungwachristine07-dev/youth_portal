@@ -235,20 +235,33 @@ announcementsList.addEventListener('click', async (e) => {
 });
 
 signupBtn.addEventListener('click', async () => {
-  statusMsg.textContent = 'Creating account...';
   const full_name = document.getElementById('full-name').value.trim();
   const phone = document.getElementById('phone').value.trim();
+  const role = document.getElementById('signup-role')?.value || 'member';
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
+
+  if (!full_name) {
+    statusMsg.textContent = 'Please enter your Full Name to create an account.';
+    return;
+  }
+
+  const roleLabel = role === 'admin' ? 'Leader (Admin)' : 'Member';
+  if (!confirm(`Register as ${roleLabel}? Your role cannot be changed once your account is created.`)) {
+    return;
+  }
+
+  statusMsg.textContent = 'Creating account...';
 
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name, phone } }
+    options: { data: { full_name, phone, role } }
   });
+
   statusMsg.textContent = error
     ? error.message
-    : 'Account created! Check your email if confirmation is enabled, then sign in.';
+    : `Account created as ${roleLabel}! Check your email if confirmation is enabled, then sign in.`;
   await refreshUI();
 });
 
