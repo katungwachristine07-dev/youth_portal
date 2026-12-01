@@ -59,7 +59,9 @@ const topicViews = {
   'secretary-minutes': document.getElementById('topic-secretary-minutes'),
   'secretary-attendance': document.getElementById('topic-secretary-attendance'),
   'secretary-members': document.getElementById('topic-secretary-members'),
-  treasurer: document.getElementById('topic-treasurer'),
+  'treasurer-overview': document.getElementById('topic-treasurer-overview'),
+  'treasurer-projects': document.getElementById('topic-treasurer-projects'),
+  'treasurer-payments': document.getElementById('topic-treasurer-payments'),
   oversight: document.getElementById('topic-oversight')
 };
 
@@ -94,7 +96,9 @@ const secretaryMembersStatus = document.getElementById('secretary-members-status
 const memberRecordForm = document.getElementById('member-record-form');
 const memberRecordsList = document.getElementById('member-records-list');
 
-const treasurerPanel = document.getElementById('treasurer-panel');
+const treasurerOverviewPanel = document.getElementById('treasurer-overview-panel');
+const treasurerProjectsPanel = document.getElementById('treasurer-projects-panel');
+const treasurerPaymentsPanel = document.getElementById('treasurer-payments-panel');
 const treasurerAccountSummary = document.getElementById('treasurer-account-summary');
 const projectTxForm = document.getElementById('project-tx-form');
 const projectTxStatus = document.getElementById('project-tx-status');
@@ -148,7 +152,13 @@ function isTopicAllowed(topicKey, user) {
   ) {
     return SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
   }
-  if (topicKey === 'treasurer') return FINANCE_ROLES.has(currentRole);
+  if (
+    topicKey === 'treasurer-overview' ||
+    topicKey === 'treasurer-projects' ||
+    topicKey === 'treasurer-payments'
+  ) {
+    return FINANCE_ROLES.has(currentRole);
+  }
   if (topicKey === 'oversight') return ['moderator', 'vice_moderator'].includes(currentRole);
   return false;
 }
@@ -190,7 +200,9 @@ function setRolePanels(user) {
   if (secretaryMinutesPanel) secretaryMinutesPanel.style.display = canSecretary ? 'block' : 'none';
   if (secretaryAttendancePanel) secretaryAttendancePanel.style.display = canSecretary ? 'block' : 'none';
   if (secretaryMembersPanel) secretaryMembersPanel.style.display = canSecretary ? 'block' : 'none';
-  if (treasurerPanel) treasurerPanel.style.display = canTreasurer ? 'block' : 'none';
+  if (treasurerOverviewPanel) treasurerOverviewPanel.style.display = canTreasurer ? 'block' : 'none';
+  if (treasurerProjectsPanel) treasurerProjectsPanel.style.display = canTreasurer ? 'block' : 'none';
+  if (treasurerPaymentsPanel) treasurerPaymentsPanel.style.display = canTreasurer ? 'block' : 'none';
   if (announcementComposerWrap) announcementComposerWrap.style.display = isLeader ? 'block' : 'none';
   if (minutesSection) minutesSection.classList.toggle('hidden', !user);
 

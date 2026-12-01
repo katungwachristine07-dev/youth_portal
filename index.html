@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Youth Hub Portal</title>
-  <link rel="stylesheet" href="styles.css?v=5" />
+  <link rel="stylesheet" href="styles.css?v=6" />
 </head>
 <body>
   <header class="topbar">
@@ -78,7 +78,9 @@
             <button type="button" class="nav-topic hidden" data-topic="secretary-minutes" data-role-group="secretary">Post Meeting Minutes</button>
             <button type="button" class="nav-topic hidden" data-topic="secretary-attendance" data-role-group="secretary">Event Attendance List</button>
             <button type="button" class="nav-topic hidden" data-topic="secretary-members" data-role-group="secretary">Registered Members</button>
-            <button type="button" class="nav-topic hidden" data-topic="treasurer" data-role-group="treasurer">Treasurer Accounts</button>
+            <button type="button" class="nav-topic hidden" data-topic="treasurer-overview" data-role-group="treasurer">Account &amp; Group Sales</button>
+            <button type="button" class="nav-topic hidden" data-topic="treasurer-projects" data-role-group="treasurer">Project Transactions</button>
+            <button type="button" class="nav-topic hidden" data-topic="treasurer-payments" data-role-group="treasurer">Member Payments</button>
             <button type="button" class="nav-topic hidden" data-topic="oversight" data-role-group="oversight">Executive Oversight</button>
           </nav>
         </aside>
@@ -228,16 +230,23 @@
             </div>
           </div>
 
-          <!-- Topic: Treasurer Accounts -->
-          <div id="topic-treasurer" class="card topic-view hidden">
-            <div id="treasurer-panel" style="display: none;">
-              <h2>Treasurer — Accounts, Projects &amp; Group Sales</h2>
-
+          <!-- Treasurer Sub-Page 1: Account Summary & Group Sales Performance -->
+          <div id="topic-treasurer-overview" class="card topic-view hidden">
+            <div id="treasurer-overview-panel" style="display: none;">
+              <h2>Treasurer — Total Account &amp; Group Sales</h2>
               <div id="treasurer-account-summary" class="item"></div>
 
               <hr class="divider" />
 
-              <h3>Record Project Transaction &amp; Group Sales Performance</h3>
+              <h3>Project Group Performance by Sales</h3>
+              <div id="project-group-performance"></div>
+            </div>
+          </div>
+
+          <!-- Treasurer Sub-Page 2: Project Transactions -->
+          <div id="topic-treasurer-projects" class="card topic-view hidden">
+            <div id="treasurer-projects-panel" style="display: none;">
+              <h2>Treasurer — Project Transactions (Sales, Profits &amp; Losses)</h2>
               <form id="project-tx-form" class="stack">
                 <label for="project-tx-name">Project Name</label>
                 <input id="project-tx-name" type="text" required placeholder="e.g. Youth Car Wash / Bake Sale" />
@@ -268,16 +277,15 @@
 
               <hr class="divider" />
 
-              <h3>Project Group Performance by Sales</h3>
-              <div id="project-group-performance"></div>
-
-              <hr class="divider" />
-
               <h3>Project Transactions Ledger</h3>
               <div id="project-tx-list"></div>
+            </div>
+          </div>
 
-              <hr class="divider" />
-
+          <!-- Treasurer Sub-Page 3: Member Payments -->
+          <div id="topic-treasurer-payments" class="card topic-view hidden">
+            <div id="treasurer-payments-panel" style="display: none;">
+              <h2>Treasurer — Member Accounts &amp; Payment Confirmation</h2>
               <h3>Record Member Account / Fee Entry</h3>
               <form id="payment-form" class="stack">
                 <label for="payment-member-id">Select Member</label>
@@ -329,6 +337,6 @@
     </section>
   </main>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>
