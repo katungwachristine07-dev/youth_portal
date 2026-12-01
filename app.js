@@ -13,6 +13,15 @@ const LEADER_ROLES = new Set([
   'organising_secretary'
 ]);
 
+// Only Secretary, Vice Secretary, Moderator, and Vice Moderator can delete items
+// and manage/view RSVPs for recording.
+const SECRETARIAT_AND_OVERSIGHT_ROLES = new Set([
+  'secretary',
+  'vice_secretary',
+  'moderator',
+  'vice_moderator'
+]);
+
 const ROLE_LABELS = {
   member: 'Member',
   moderator: 'Moderator',
@@ -71,6 +80,7 @@ const minutesList = document.getElementById('minutes-list');
 
 let currentRole = 'member';
 let isLeader = false;
+let canManageSecretariat = false;
 let canDeleteItems = false;
 
 function syncRolePasscodeField() {
@@ -87,7 +97,7 @@ syncRolePasscodeField();
 
 function setRolePanels(user) {
   const canOversight = ['moderator', 'vice_moderator'].includes(currentRole);
-  const canSecretary = ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canSecretary = SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
   const canOS = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
   const canTreasurer = ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
 
@@ -108,11 +118,12 @@ async function refreshUI() {
 
   currentRole = 'member';
   isLeader = false;
+  canManageSecretariat = false;
   canDeleteItems = false;
 
   if (user) {
-    authPanel.classList.add('hidden');
-    dashboard.classList.remove('hidden');
+    authPanel?.classList.add('hidden');
+    dashboard?.classList.remove('hidden');
 
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
@@ -126,16 +137,17 @@ async function refreshUI() {
 
     currentRole = profile?.role || 'member';
     isLeader = LEADER_ROLES.has(currentRole);
-    canDeleteItems = isLeader;
+    canManageSecretariat = SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
+    canDeleteItems = canManageSecretariat;
 
     const label = ROLE_LABELS[currentRole] || currentRole;
-    greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${currentRole})`;
-    roleBadgeEl.textContent = `Active Role: ${label}${profile?.is_active === false ? ' — Account marked inactive' : ''}`;
+    if (greetingEl) greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${currentRole})`;
+    if (roleBadgeEl) roleBadgeEl.textContent = `Active Role: ${label}${profile?.is_active === false ? ' — Account marked inactive' : ''}`;
   } else {
-    authPanel.classList.remove('hidden');
-    dashboard.classList.add('hidden');
-    greetingEl.textContent = '';
-    roleBadgeEl.textContent = '';
+    authPanel?.classList.remove('hidden');
+    dashboard?.classList.add('hidden');
+    if (greetingEl) greetingEl.textContent = '';
+    if (roleBadgeEl) roleBadgeEl.textContent = '';
   }
 
   setRolePanels(user);
@@ -146,7 +158,7 @@ async function refreshUI() {
   if (user) {
     await loadMinutes();
   }
-  if (['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole)) {
+  if (canManageSecretariat) {
     await loadMemberRecords();
   }
   if (['treasurer', 'moderator', 'vice_moderator'].includes(currentRole)) {
@@ -217,18 +229,20 @@ async function loadEvents(user) {
   );
 
   let profilesById = new Map();
-  if (isLeader && rsvpList.length > 0) {
-    const memberIds = [...new Set(rsvpList.map(r => r.member_id))];
-    const { data: profiles } = await supabase
-      .from('profiles')
-      .select('id, full_name, phone, is_active')
-      .in('id', memberIds);
+  if (canManageSecretariat && rsvpList.length > 0) {
+    const memberIds = [...new Set(rsvpList.map(r => r.member_id).filter(Boolean))];
+    if (memberIds.length > 0) {
+      const { data: profiles } = await supabase
+        .from('profiles')
+        .select('id, full_name, phone, is_active')
+        .in('id', memberIds);
 
-    (profiles || []).forEach(p => profilesById.set(p.id, p));
+      (profiles || []).forEach(p => profilesById.set(p.id, p));
+    }
   }
 
-  const canConfirmRsvp = isLeader;
-  const canPublishAttendees = ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canConfirmRsvp = canManageSecretariat;
+  const canPublishAttendees = canManageSecretariat;
   const canEditTransport = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
 
   eventsList.innerHTML = events.length
@@ -276,12 +290,13 @@ async function loadEvents(user) {
           const rowsHtml = eventRsvps.length
             ? eventRsvps.map(r => {
                 const p = profilesById.get(r.member_id);
-                const name = p?.full_name || 'Member';
+                const shortId = r.member_id ? String(r.member_id).slice(0, 8) : 'Unknown';
+                const name = p?.full_name?.trim() || `Member (${shortId})`;
                 const phone = p?.phone ? ` — ${p.phone}` : '';
                 const confirmed = r.rsvp_status === 'confirmed';
                 return `
-                  <li style="margin-bottom: 4px;">
-                    ${name}${phone} — <strong>${confirmed ? 'Confirmed' : 'Pending'}</strong>
+                  <li style="margin-bottom: 6px;">
+                    <strong>${name}</strong>${phone} — <span>${confirmed ? 'Confirmed' : 'Pending'}</span>
                     ${!confirmed ? `<button type="button" data-confirm-rsvp-event="${ev.id}" data-confirm-rsvp-member="${r.member_id}">Confirm RSVP</button>` : ''}
                   </li>
                 `;
@@ -767,7 +782,7 @@ eventsList.addEventListener('click', async (e) => {
       return;
     }
     await refreshUI();
-  } else if (confirmEventId && confirmMemberId && isLeader) {
+  } else if (confirmEventId && confirmMemberId && canManageSecretariat) {
     const { error } = await supabase
       .from('event_rsvps')
       .update({
@@ -782,7 +797,7 @@ eventsList.addEventListener('click', async (e) => {
       return;
     }
     await refreshUI();
-  } else if (publishEventId && ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole)) {
+  } else if (publishEventId && canManageSecretariat) {
     const evId = Number(publishEventId);
     const { data: confirmedRows } = await supabase
       .from('event_rsvps')
