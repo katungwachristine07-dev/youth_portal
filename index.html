@@ -15,23 +15,29 @@
 
   <main class="container">
     <section id="auth-panel" class="card">
-      <h2>Member Sign In / Join</h2>
+      <h2>Member / Leader Sign In &amp; Join</h2>
       <form id="auth-form">
-        <input type="text" id="full-name" placeholder="Full Name (for new members)" />
+        <input type="text" id="full-name" placeholder="Full Name (for new accounts)" />
         <input type="text" id="phone" placeholder="Phone Number (optional)" />
-        <input
-          type="password"
-          id="leader-passcode"
-          placeholder="Leader Passcode (required for Leader/Admin)"
-          style="display: none;"
-        />
 
         <label for="signup-role">Account Role (locked after sign-up)</label>
         <select id="signup-role">
           <option value="member">Member</option>
-          <option value="admin">Leader (Admin)</option>
+          <option value="moderator">Moderator</option>
+          <option value="vice_moderator">Vice Moderator</option>
+          <option value="secretary">Secretary</option>
+          <option value="vice_secretary">Vice Secretary</option>
+          <option value="treasurer">Treasurer</option>
+          <option value="organising_secretary">Organising Secretary (OS)</option>
         </select>
         <small class="muted">Select your role once when creating an account. Roles cannot be changed afterward.</small>
+
+        <input
+          type="password"
+          id="leader-passcode"
+          placeholder="Leader Passcode (required for any leader role)"
+          style="display: none;"
+        />
 
         <input type="email" id="email" placeholder="Email address" required />
         <input type="password" id="password" placeholder="Password (6+ chars)" required />
@@ -46,14 +52,126 @@
     <section id="member-dashboard" class="card hidden">
       <h2>Member Dashboard</h2>
       <p id="member-greeting"></p>
+      <p id="member-role-badge" class="muted"></p>
       <button type="button" id="signout-btn">Sign Out</button>
     </section>
 
-    <section id="admin-panel" class="card admin-panel" style="display: none;">
-      <h2>Admin Dashboard</h2>
-      <p id="admin-status" class="muted"></p>
+    <!-- Moderator & Vice Moderator: Full Oversight Across All Leader Sections -->
+    <section id="oversight-panel" class="card" style="display: none;">
+      <h2>Executive Oversight (Moderator &amp; Vice Moderator)</h2>
+      <p class="muted">Live overview of minutes, member records, event transport fees, RSVP confirmations, and accounts.</p>
+      <div id="oversight-summary" class="item"></div>
+    </section>
+
+    <!-- Organising Secretary: Create Events & Set Transport Fees Before Members RSVP -->
+    <section id="os-panel" class="card" style="display: none;">
+      <h2>Organising Secretary — Events &amp; Transport Fees</h2>
+      <p id="os-status" class="muted"></p>
+      <form id="event-form" class="admin-card">
+        <h3>Create Event &amp; Set Transport Fee</h3>
+        <label for="event-title">Event Title</label>
+        <input id="event-title" type="text" required placeholder="Community Tech Workshop" />
+
+        <label for="event-date">Date &amp; Time</label>
+        <input id="event-date" type="datetime-local" required />
+
+        <label for="event-location">Location</label>
+        <input id="event-location" type="text" required placeholder="Youth Hub Hall / Online" />
+
+        <label for="event-transport-fee">Transport Fee (KES / amount, 0 if free)</label>
+        <input id="event-transport-fee" type="number" step="0.01" min="0" value="0" />
+
+        <label for="event-transport-notes">Transport Notes (pickup point / instructions)</label>
+        <input id="event-transport-notes" type="text" placeholder="e.g., Bus leaves main gate at 8:00 AM" />
+
+        <label for="event-description">Description</label>
+        <textarea id="event-description" rows="2" required placeholder="Event details..."></textarea>
+
+        <button type="submit">Create Event</button>
+      </form>
+    </section>
+
+    <!-- Secretary & Vice Secretary: Meeting Minutes, Member Registry & Attendance Publishing -->
+    <section id="secretary-panel" class="card" style="display: none;">
+      <h2>Secretary &amp; Vice Secretary Workspace</h2>
+      <p id="secretary-status" class="muted"></p>
 
       <div class="admin-grid">
+        <form id="minutes-form" class="admin-card">
+          <h3>Write &amp; Post Meeting Minutes</h3>
+          <label for="minutes-title">Meeting Title</label>
+          <input id="minutes-title" type="text" required placeholder="Monthly Executive &amp; Youth Meeting" />
+
+          <label for="minutes-date">Meeting Date</label>
+          <input id="minutes-date" type="date" required />
+
+          <label for="minutes-content">Minutes Content</label>
+          <textarea id="minutes-content" rows="4" required placeholder="Key discussions, resolutions, action items..."></textarea>
+
+          <button type="submit">Post Minutes</button>
+        </form>
+
+        <form id="member-record-form" class="admin-card">
+          <h3>Register / Log New or Old Member Record</h3>
+          <label for="member-reg-name">Full Name</label>
+          <input id="member-reg-name" type="text" required placeholder="Member full name" />
+
+          <label for="member-reg-phone">Phone Number</label>
+          <input id="member-reg-phone" type="text" placeholder="07..." />
+
+          <label for="member-reg-type">Member Status</label>
+          <select id="member-reg-type">
+            <option value="new">New Member</option>
+            <option value="old">Old / Returning Member</option>
+          </select>
+
+          <button type="submit">Save Member Record</button>
+        </form>
+      </div>
+
+      <div style="margin-top: 16px;">
+        <h3>Member Records (Mark / Remove Non-Active Members)</h3>
+        <div id="member-records-list"></div>
+      </div>
+    </section>
+
+    <!-- Treasurer: Accounts Documentation & Payment Confirmation -->
+    <section id="treasurer-panel" class="card" style="display: none;">
+      <h2>Treasurer — Accounts &amp; Payment Confirmation</h2>
+      <p id="treasurer-status" class="muted"></p>
+
+      <form id="payment-form" class="admin-card">
+        <h3>Record Member Account / Fee Entry</h3>
+        <label for="payment-member-id">Select Member</label>
+        <select id="payment-member-id" required></select>
+
+        <label for="payment-event-id">Linked Event (optional)</label>
+        <select id="payment-event-id">
+          <option value="">General / Non-Event Account</option>
+        </select>
+
+        <label for="payment-description">Description</label>
+        <input id="payment-description" type="text" required placeholder="Event transport fee / contribution" />
+
+        <label for="payment-amount-due">Amount Due</label>
+        <input id="payment-amount-due" type="number" step="0.01" min="0" required value="0" />
+
+        <label for="payment-amount-paid">Amount Paid</label>
+        <input id="payment-amount-paid" type="number" step="0.01" min="0" required value="0" />
+
+        <button type="submit">Save Account Entry</button>
+      </form>
+
+      <div style="margin-top: 16px;">
+        <h3>Member Payment Records &amp; Confirmations</h3>
+        <div id="payments-list"></div>
+      </div>
+    </section>
+
+    <!-- Shared Announcements (All leaders can post; Secretary/Vice & Moderator/Vice see all) -->
+    <section class="card">
+      <h2>Announcements</h2>
+      <div id="announcement-composer-wrap" style="display: none; margin-bottom: 14px;">
         <form id="announcement-form" class="admin-card">
           <h3>Post Announcement</h3>
           <label for="announcement-title">Title</label>
@@ -64,34 +182,21 @@
 
           <button type="submit">Publish Announcement</button>
         </form>
-
-        <form id="event-form" class="admin-card">
-          <h3>Create Event</h3>
-          <label for="event-title">Event Title</label>
-          <input id="event-title" type="text" required placeholder="Community Tech Workshop" />
-
-          <label for="event-date">Date &amp; Time</label>
-          <input id="event-date" type="datetime-local" required />
-
-          <label for="event-location">Location</label>
-          <input id="event-location" type="text" required placeholder="Youth Hub Hall / Online" />
-
-          <label for="event-description">Description</label>
-          <textarea id="event-description" rows="2" required placeholder="Event details..."></textarea>
-
-          <button type="submit">Create Event</button>
-        </form>
+        <p id="admin-status" class="muted"></p>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>Announcements</h2>
       <div id="announcements-list"></div>
     </section>
 
+    <!-- Events, Transport Fees, RSVP Confirmation & Published Attendee Lists -->
     <section class="card">
-      <h2>Upcoming Events &amp; RSVPs</h2>
+      <h2>Upcoming Events, Transport Fees &amp; RSVPs</h2>
       <div id="events-list"></div>
+    </section>
+
+    <!-- Meeting Minutes (Visible to all signed-in users; written by Secretary & Vice Secretary) -->
+    <section id="minutes-section" class="card hidden">
+      <h2>Meeting Minutes</h2>
+      <div id="minutes-list"></div>
     </section>
   </main>
 </body>

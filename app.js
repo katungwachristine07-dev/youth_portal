@@ -5,28 +5,73 @@ const SUPABASE_ANON_KEY = 'sb_publishable_esuzcGoii3qtCusqevWaRQ_6P14l6hQ';
 const LEADER_PASSCODE = 'YOUTH-LEADER-2026'; // Must match expected_code in Supabase handle_new_user()
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+const LEADER_ROLES = new Set([
+  'moderator',
+  'vice_moderator',
+  'secretary',
+  'vice_secretary',
+  'treasurer',
+  'organising_secretary'
+]);
+
+const ROLE_LABELS = {
+  member: 'Member',
+  moderator: 'Moderator',
+  vice_moderator: 'Vice Moderator',
+  secretary: 'Secretary',
+  vice_secretary: 'Vice Secretary',
+  treasurer: 'Treasurer',
+  organising_secretary: 'Organising Secretary (OS)'
+};
+
+// Auth & Member elements
 const authPanel = document.getElementById('auth-panel');
 const dashboard = document.getElementById('member-dashboard');
 const greetingEl = document.getElementById('member-greeting');
+const roleBadgeEl = document.getElementById('member-role-badge');
 const statusMsg = document.getElementById('status-msg');
 const authForm = document.getElementById('auth-form');
 const signupBtn = document.getElementById('signup-btn');
 const signupRoleSelect = document.getElementById('signup-role');
 const leaderPasscodeInput = document.getElementById('leader-passcode');
 const signoutBtn = document.getElementById('signout-btn');
+
+// Role-specific sections
+const oversightPanel = document.getElementById('oversight-panel');
+const oversightSummary = document.getElementById('oversight-summary');
+const osPanel = document.getElementById('os-panel');
+const osStatus = document.getElementById('os-status');
+const eventForm = document.getElementById('event-form');
+
+const secretaryPanel = document.getElementById('secretary-panel');
+const secretaryStatus = document.getElementById('secretary-status');
+const minutesForm = document.getElementById('minutes-form');
+const memberRecordForm = document.getElementById('member-record-form');
+const memberRecordsList = document.getElementById('member-records-list');
+
+const treasurerPanel = document.getElementById('treasurer-panel');
+const treasurerStatus = document.getElementById('treasurer-status');
+const paymentForm = document.getElementById('payment-form');
+const paymentMemberSelect = document.getElementById('payment-member-id');
+const paymentEventSelect = document.getElementById('payment-event-id');
+const paymentsList = document.getElementById('payments-list');
+
+const announcementComposerWrap = document.getElementById('announcement-composer-wrap');
+const adminStatus = document.getElementById('admin-status');
+const announcementForm = document.getElementById('announcement-form');
 const announcementsList = document.getElementById('announcements-list');
 const eventsList = document.getElementById('events-list');
 
-const adminPanel = document.getElementById('admin-panel');
-const adminStatus = document.getElementById('admin-status');
-const announcementForm = document.getElementById('announcement-form');
-const eventForm = document.getElementById('event-form');
+const minutesSection = document.getElementById('minutes-section');
+const minutesList = document.getElementById('minutes-list');
 
-let isAdmin = false;
+let currentRole = 'member';
+let isLeader = false;
+let canDeleteItems = false;
 
 function syncRolePasscodeField() {
   if (!signupRoleSelect || !leaderPasscodeInput) return;
-  const isLeaderSelected = signupRoleSelect.value === 'admin';
+  const isLeaderSelected = LEADER_ROLES.has(signupRoleSelect.value);
   leaderPasscodeInput.style.display = isLeaderSelected ? 'block' : 'none';
   if (!isLeaderSelected) {
     leaderPasscodeInput.value = '';
@@ -36,35 +81,70 @@ function syncRolePasscodeField() {
 signupRoleSelect?.addEventListener('change', syncRolePasscodeField);
 syncRolePasscodeField();
 
+function setRolePanels(user) {
+  const canOversight = ['moderator', 'vice_moderator'].includes(currentRole);
+  const canSecretary = ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canOS = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canTreasurer = ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
+
+  if (oversightPanel) oversightPanel.style.display = canOversight ? 'block' : 'none';
+  if (osPanel) osPanel.style.display = canOS ? 'block' : 'none';
+  if (secretaryPanel) secretaryPanel.style.display = canSecretary ? 'block' : 'none';
+  if (treasurerPanel) treasurerPanel.style.display = canTreasurer ? 'block' : 'none';
+  if (announcementComposerWrap) announcementComposerWrap.style.display = isLeader ? 'block' : 'none';
+  if (minutesSection) minutesSection.classList.toggle('hidden', !user);
+}
+
 async function refreshUI() {
   const { data: { session } } = await supabase.auth.getSession();
   const user = session?.user ?? null;
-  isAdmin = false;
+
+  currentRole = 'member';
+  isLeader = false;
+  canDeleteItems = false;
 
   if (user) {
     authPanel.classList.add('hidden');
     dashboard.classList.remove('hidden');
+
     const { data: profile } = await supabase
       .from('profiles')
-      .select('full_name, role')
+      .select('full_name, role, is_active')
       .eq('id', user.id)
       .single();
 
-    const role = profile?.role || 'member';
-    isAdmin = role === 'admin';
-    greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${role})`;
+    currentRole = profile?.role || 'member';
+    isLeader = LEADER_ROLES.has(currentRole);
+    canDeleteItems = isLeader;
+
+    const label = ROLE_LABELS[currentRole] || currentRole;
+    greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${currentRole})`;
+    roleBadgeEl.textContent = `Active Role: ${label}${profile?.is_active === false ? ' — Account marked inactive' : ''}`;
   } else {
     authPanel.classList.remove('hidden');
     dashboard.classList.add('hidden');
     greetingEl.textContent = '';
+    roleBadgeEl.textContent = '';
   }
 
-  if (adminPanel) {
-    adminPanel.style.display = isAdmin ? 'block' : 'none';
-  }
+  setRolePanels(user);
 
   await loadAnnouncements();
   await loadEvents(user);
+
+  if (user) {
+    await loadMinutes();
+  }
+  if (['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole)) {
+    await loadMemberRecords();
+  }
+  if (['treasurer', 'moderator', 'vice_moderator'].includes(currentRole)) {
+    await populatePaymentDropdowns();
+    await loadPayments();
+  }
+  if (['moderator', 'vice_moderator'].includes(currentRole)) {
+    await loadOversightSummary();
+  }
 }
 
 async function loadAnnouncements() {
@@ -83,7 +163,7 @@ async function loadAnnouncements() {
         <div class="item">
           <strong>${a.title}</strong> <span class="muted">${a.is_public ? '(Public)' : '(Members Only)'}</span>
           <p>${a.body}</p>
-          ${isAdmin ? `<button type="button" data-delete-announcement="${a.id}">Delete</button>` : ''}
+          ${canDeleteItems ? `<button type="button" data-delete-announcement="${a.id}">Delete</button>` : ''}
         </div>
       `).join('')
     : '<p class="muted">No announcements yet.</p>';
@@ -92,7 +172,7 @@ async function loadAnnouncements() {
 async function loadEvents(user) {
   const { data: events, error } = await supabase
     .from('events')
-    .select('id, title, description, event_date, location')
+    .select('id, title, description, event_date, location, transport_fee, transport_notes, attendees_published, published_attendees')
     .order('event_date', { ascending: true });
 
   if (error) {
@@ -100,59 +180,93 @@ async function loadEvents(user) {
     return;
   }
 
-  // Fetch all RSVPs to calculate headcounts and track the current user's RSVPs
-  const { data: allRsvps, error: rsvpError } = await supabase
+  const { data: allRsvps } = await supabase
     .from('event_rsvps')
-    .select('event_id, member_id, status');
+    .select('event_id, member_id, status, rsvp_status');
 
-  const rsvpList = rsvpError ? [] : (allRsvps || []);
+  const rsvpList = allRsvps || [];
   const myRsvpEventIds = new Set(
     user ? rsvpList.filter(r => r.member_id === user.id).map(r => r.event_id) : []
   );
 
-  // Map member profiles for admin attendee view
   let profilesById = new Map();
-  if (isAdmin && rsvpList.length > 0) {
+  if (isLeader && rsvpList.length > 0) {
     const memberIds = [...new Set(rsvpList.map(r => r.member_id))];
     const { data: profiles } = await supabase
       .from('profiles')
-      .select('id, full_name, phone')
+      .select('id, full_name, phone, is_active')
       .in('id', memberIds);
 
     (profiles || []).forEach(p => profilesById.set(p.id, p));
   }
 
+  const canConfirmRsvp = isLeader;
+  const canPublishAttendees = ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canEditTransport = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+
   eventsList.innerHTML = events.length
     ? events.map(ev => {
         const eventRsvps = rsvpList.filter(r => r.event_id === ev.id);
         const goingCount = eventRsvps.length;
+        const confirmedCount = eventRsvps.filter(r => r.rsvp_status === 'confirmed').length;
         const going = myRsvpEventIds.has(ev.id);
+        const feeDisplay = Number(ev.transport_fee || 0) > 0
+          ? `Transport Fee: <strong>${Number(ev.transport_fee).toFixed(2)}</strong>`
+          : `Transport Fee: <strong>Free (0.00)</strong>`;
 
-        const actionBtn = !user
+        const rsvpActionBtn = !user
           ? `<span class="muted">Sign in to RSVP</span>`
           : going
             ? `<button type="button" data-cancel-rsvp="${ev.id}">Cancel RSVP</button>`
             : `<button type="button" data-rsvp="${ev.id}">RSVP Going</button>`;
 
-        const deleteBtn = isAdmin
+        const deleteEventBtn = canDeleteItems
           ? `<button type="button" data-delete-event="${ev.id}">Delete Event</button>`
           : '';
 
-        let attendeeSection = '';
-        if (isAdmin) {
-          const attendeeItems = eventRsvps.length
+        const publishAttendeesBtn = canPublishAttendees
+          ? `<button type="button" data-publish-attendees="${ev.id}">Publish Confirmed Attendees</button>`
+          : '';
+
+        const editTransportBtn = canEditTransport
+          ? `<button type="button" data-edit-transport="${ev.id}" data-current-fee="${ev.transport_fee ?? 0}" data-current-notes="${encodeURIComponent(ev.transport_notes || '')}">Set Transport Fee</button>`
+          : '';
+
+        // Published attendee list visible to all members once Secretary publishes it
+        let publicAttendeesHtml = '';
+        if (ev.attendees_published && Array.isArray(ev.published_attendees) && ev.published_attendees.length > 0) {
+          publicAttendeesHtml = `
+            <div style="margin-top: 8px;">
+              <strong>Confirmed Attending Members (${ev.published_attendees.length}):</strong>
+              <ul style="margin: 4px 0 0 18px;">
+                ${ev.published_attendees.map(att => `<li>${att.full_name}${att.phone ? ` (${att.phone})` : ''}</li>`).join('')}
+              </ul>
+            </div>
+          `;
+        }
+
+        // Leader RSVP & confirmation view
+        let leaderRsvpSection = '';
+        if (canConfirmRsvp) {
+          const rowsHtml = eventRsvps.length
             ? eventRsvps.map(r => {
                 const p = profilesById.get(r.member_id);
-                const name = p?.full_name || 'Unnamed Member';
+                const name = p?.full_name || 'Member';
                 const phone = p?.phone ? ` — ${p.phone}` : '';
-                return `<li>${name}${phone}</li>`;
+                const confirmed = r.rsvp_status === 'confirmed';
+                return `
+                  <li style="margin-bottom: 4px;">
+                    ${name}${phone} — <strong>${confirmed ? 'Confirmed' : 'Pending'}</strong>
+                    ${!confirmed ? `<button type="button" data-confirm-rsvp-event="${ev.id}" data-confirm-rsvp-member="${r.member_id}">Confirm RSVP</button>` : ''}
+                  </li>
+                `;
               }).join('')
             : '<li class="muted">No RSVPs yet.</li>';
 
-          attendeeSection = `
+          leaderRsvpSection = `
             <details style="margin-top: 8px;">
-              <summary style="cursor: pointer;"><strong>Admin: View Attendees (${goingCount})</strong></summary>
-              <ul style="margin: 6px 0 0 18px;">${attendeeItems}</ul>
+              <summary style="cursor: pointer;"><strong>Leader RSVP Management (${confirmedCount}/${goingCount} Confirmed)</strong></summary>
+              <ul style="margin: 6px 0 0 18px;">${rowsHtml}</ul>
             </details>
           `;
         }
@@ -161,18 +275,148 @@ async function loadEvents(user) {
           <div class="item">
             <strong>${ev.title}</strong> — <span class="muted">${ev.location} (${new Date(ev.event_date).toLocaleString()})</span>
             <p>${ev.description || ''}</p>
-            <p class="muted"><strong>Going:</strong> ${goingCount}</p>
+            <p>${feeDisplay}${ev.transport_notes ? ` <span class="muted">— ${ev.transport_notes}</span>` : ''}</p>
+            <p class="muted"><strong>Going:</strong> ${goingCount} | <strong>Confirmed:</strong> ${confirmedCount}</p>
             <div class="row">
-              ${actionBtn}
-              ${deleteBtn}
+              ${rsvpActionBtn}
+              ${editTransportBtn}
+              ${publishAttendeesBtn}
+              ${deleteEventBtn}
             </div>
-            ${attendeeSection}
+            ${publicAttendeesHtml}
+            ${leaderRsvpSection}
           </div>
         `;
       }).join('')
     : '<p class="muted">No upcoming events.</p>';
 }
 
+async function loadMinutes() {
+  if (!minutesList) return;
+  const { data, error } = await supabase
+    .from('meeting_minutes')
+    .select('id, title, meeting_date, content, created_at')
+    .order('meeting_date', { ascending: false });
+
+  if (error) {
+    minutesList.innerHTML = `<p class="muted">Could not load meeting minutes.</p>`;
+    return;
+  }
+
+  minutesList.innerHTML = data.length
+    ? data.map(m => `
+        <div class="item">
+          <strong>${m.title}</strong> <span class="muted">(${m.meeting_date})</span>
+          <p>${m.content}</p>
+        </div>
+      `).join('')
+    : '<p class="muted">No meeting minutes posted yet.</p>';
+}
+
+async function loadMemberRecords() {
+  if (!memberRecordsList) return;
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name, phone, role, is_active')
+    .order('full_name', { ascending: true });
+
+  if (error) {
+    memberRecordsList.innerHTML = `<p class="muted">Could not load member records.</p>`;
+    return;
+  }
+
+  memberRecordsList.innerHTML = (data || []).map(p => `
+    <div class="item">
+      <strong>${p.full_name || 'Unnamed'}</strong> <span class="muted">(${p.role})</span>
+      ${p.phone ? `<span class="muted"> — ${p.phone}</span>` : ''}
+      <span> — <strong>${p.is_active === false ? 'Non-Active' : 'Active'}</strong></span>
+      <div class="row" style="margin-top: 6px;">
+        <button type="button" data-toggle-active="${p.id}" data-next-active="${p.is_active === false ? 'true' : 'false'}">
+          ${p.is_active === false ? 'Mark Active' : 'Mark Non-Active'}
+        </button>
+        <button type="button" data-delete-member-record="${p.id}">Remove Record</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function populatePaymentDropdowns() {
+  if (!paymentMemberSelect || !paymentEventSelect) return;
+
+  const { data: members } = await supabase
+    .from('profiles')
+    .select('id, full_name, role')
+    .order('full_name', { ascending: true });
+
+  paymentMemberSelect.innerHTML = (members || [])
+    .map(m => `<option value="${m.id}">${m.full_name || m.id} (${m.role})</option>`)
+    .join('');
+
+  const { data: events } = await supabase
+    .from('events')
+    .select('id, title')
+    .order('event_date', { ascending: true });
+
+  paymentEventSelect.innerHTML = `<option value="">General / Non-Event Account</option>` + (events || [])
+    .map(ev => `<option value="${ev.id}">${ev.title}</option>`)
+    .join('');
+}
+
+async function loadPayments() {
+  if (!paymentsList) return;
+  const { data: payments, error } = await supabase
+    .from('account_payments')
+    .select('id, member_id, event_id, description, amount_due, amount_paid, payment_status, confirmed_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    paymentsList.innerHTML = `<p class="muted">Could not load account payments.</p>`;
+    return;
+  }
+
+  const { data: profiles } = await supabase
+    .from('profiles')
+    .select('id, full_name');
+  const nameMap = new Map((profiles || []).map(p => [p.id, p.full_name || p.id]));
+
+  paymentsList.innerHTML = (payments || []).length
+    ? payments.map(pay => `
+        <div class="item">
+          <strong>${nameMap.get(pay.member_id) || 'Member'}</strong> — ${pay.description}
+          <p class="muted">Due: ${Number(pay.amount_due).toFixed(2)} | Paid: ${Number(pay.amount_paid).toFixed(2)} | Status: <strong>${pay.payment_status}</strong></p>
+          ${pay.payment_status !== 'paid' ? `<button type="button" data-confirm-payment="${pay.id}" data-amount-due="${pay.amount_due}">Confirm Paid</button>` : '<span class="muted">Payment Confirmed</span>'}
+        </div>
+      `).join('')
+    : '<p class="muted">No account payment entries yet.</p>';
+}
+
+async function loadOversightSummary() {
+  if (!oversightSummary) return;
+
+  const [
+    { count: membersCount },
+    { count: eventsCount },
+    { count: minutesCount },
+    { data: payments }
+  ] = await Promise.all([
+    supabase.from('profiles').select('*', { count: 'exact', head: true }),
+    supabase.from('events').select('*', { count: 'exact', head: true }),
+    supabase.from('meeting_minutes').select('*', { count: 'exact', head: true }),
+    supabase.from('account_payments').select('amount_paid, payment_status')
+  ]);
+
+  const totalCollected = (payments || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+  const confirmedCount = (payments || []).filter(p => p.payment_status === 'paid').length;
+
+  oversightSummary.innerHTML = `
+    <p><strong>Total Member Profiles:</strong> ${membersCount ?? 0}</p>
+    <p><strong>Scheduled Events:</strong> ${eventsCount ?? 0}</p>
+    <p><strong>Posted Meeting Minutes:</strong> ${minutesCount ?? 0}</p>
+    <p><strong>Recorded Payments Collected:</strong> ${totalCollected.toFixed(2)} (${confirmedCount} confirmed paid)</p>
+  `;
+}
+
+// Auth listeners
 authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   statusMsg.textContent = 'Signing in...';
@@ -181,72 +425,6 @@ authForm.addEventListener('submit', async (e) => {
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   statusMsg.textContent = error ? error.message : 'Signed in.';
   await refreshUI();
-});
-
-announcementForm?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  adminStatus.textContent = 'Publishing announcement...';
-
-  const title = document.getElementById('announcement-title').value.trim();
-  const body = document.getElementById('announcement-body').value.trim();
-
-  const { error } = await supabase
-    .from('announcements')
-    .insert([{ title, body, is_public: true }]);
-
-  if (error) {
-    adminStatus.textContent = `Error: ${error.message}`;
-    return;
-  }
-
-  announcementForm.reset();
-  adminStatus.textContent = 'Announcement published.';
-  await loadAnnouncements();
-});
-
-eventForm?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  adminStatus.textContent = 'Creating event...';
-
-  const title = document.getElementById('event-title').value.trim();
-  const eventDate = document.getElementById('event-date').value;
-  const location = document.getElementById('event-location').value.trim();
-  const description = document.getElementById('event-description').value.trim();
-
-  const { error } = await supabase
-    .from('events')
-    .insert([{
-      title,
-      event_date: new Date(eventDate).toISOString(),
-      location,
-      description
-    }]);
-
-  if (error) {
-    adminStatus.textContent = `Error: ${error.message}`;
-    return;
-  }
-
-  eventForm.reset();
-  adminStatus.textContent = 'Event created.';
-  await loadEvents((await supabase.auth.getSession()).data.session?.user ?? null);
-});
-
-announcementsList.addEventListener('click', async (e) => {
-  const deleteId = e.target.getAttribute('data-delete-announcement');
-  if (!deleteId || !isAdmin) return;
-  if (!confirm('Delete this announcement?')) return;
-
-  const { error } = await supabase
-    .from('announcements')
-    .delete()
-    .eq('id', Number(deleteId));
-
-  if (error) {
-    alert('Delete error: ' + error.message);
-    return;
-  }
-  await loadAnnouncements();
 });
 
 signupBtn.addEventListener('click', async () => {
@@ -262,18 +440,17 @@ signupBtn.addEventListener('click', async () => {
     return;
   }
 
-  if (role === 'admin' && leader_passcode !== LEADER_PASSCODE) {
+  if (LEADER_ROLES.has(role) && leader_passcode !== LEADER_PASSCODE) {
     statusMsg.textContent = 'Invalid Leader Passcode. Select Member or enter the approved leader passcode.';
     return;
   }
 
-  const roleLabel = role === 'admin' ? 'Leader (Admin)' : 'Member';
+  const roleLabel = ROLE_LABELS[role] || role;
   if (!confirm(`Register as ${roleLabel}? Your role cannot be changed once your account is created.`)) {
     return;
   }
 
   statusMsg.textContent = 'Creating account...';
-
   const { error } = await supabase.auth.signUp({
     email,
     password,
@@ -291,6 +468,220 @@ signoutBtn.addEventListener('click', async () => {
   await refreshUI();
 });
 
+// Announcements
+announcementForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  adminStatus.textContent = 'Publishing announcement...';
+  const title = document.getElementById('announcement-title').value.trim();
+  const body = document.getElementById('announcement-body').value.trim();
+
+  const { error } = await supabase
+    .from('announcements')
+    .insert([{ title, body, is_public: true }]);
+
+  if (error) {
+    adminStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+  announcementForm.reset();
+  adminStatus.textContent = 'Announcement published.';
+  await loadAnnouncements();
+});
+
+announcementsList.addEventListener('click', async (e) => {
+  const deleteId = e.target.getAttribute('data-delete-announcement');
+  if (!deleteId || !canDeleteItems) return;
+  if (!confirm('Delete this announcement?')) return;
+
+  const { error } = await supabase.from('announcements').delete().eq('id', Number(deleteId));
+  if (error) {
+    alert('Delete error: ' + error.message);
+    return;
+  }
+  await loadAnnouncements();
+});
+
+// Organising Secretary: Create Event with Transport Fee
+eventForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  osStatus.textContent = 'Creating event...';
+
+  const title = document.getElementById('event-title').value.trim();
+  const eventDate = document.getElementById('event-date').value;
+  const location = document.getElementById('event-location').value.trim();
+  const transportFee = Number(document.getElementById('event-transport-fee').value || 0);
+  const transportNotes = document.getElementById('event-transport-notes').value.trim();
+  const description = document.getElementById('event-description').value.trim();
+
+  const { error } = await supabase
+    .from('events')
+    .insert([{
+      title,
+      event_date: new Date(eventDate).toISOString(),
+      location,
+      transport_fee: transportFee,
+      transport_notes: transportNotes,
+      description
+    }]);
+
+  if (error) {
+    osStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  eventForm.reset();
+  document.getElementById('event-transport-fee').value = '0';
+  osStatus.textContent = 'Event created with transport fee.';
+  await refreshUI();
+});
+
+// Secretary & Vice Secretary: Post Meeting Minutes & Manage Member Records
+minutesForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+
+  secretaryStatus.textContent = 'Posting meeting minutes...';
+  const title = document.getElementById('minutes-title').value.trim();
+  const meetingDate = document.getElementById('minutes-date').value;
+  const content = document.getElementById('minutes-content').value.trim();
+
+  const { error } = await supabase
+    .from('meeting_minutes')
+    .insert([{ title, meeting_date: meetingDate, content, author_id: session.user.id }]);
+
+  if (error) {
+    secretaryStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  minutesForm.reset();
+  secretaryStatus.textContent = 'Meeting minutes posted.';
+  await loadMinutes();
+});
+
+memberRecordForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  secretaryStatus.textContent = 'Saving member record...';
+
+  const fullName = document.getElementById('member-reg-name').value.trim();
+  const phone = document.getElementById('member-reg-phone').value.trim();
+  const memberType = document.getElementById('member-reg-type').value;
+
+  const { error } = await supabase
+    .from('profiles')
+    .insert([{
+      id: crypto.randomUUID(),
+      full_name: `${fullName} (${memberType === 'old' ? 'Old Member' : 'New Member'})`,
+      phone,
+      role: 'member',
+      is_active: true
+    }]);
+
+  if (error) {
+    secretaryStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  memberRecordForm.reset();
+  secretaryStatus.textContent = 'Member record saved.';
+  await loadMemberRecords();
+});
+
+memberRecordsList?.addEventListener('click', async (e) => {
+  const toggleId = e.target.getAttribute('data-toggle-active');
+  const nextActive = e.target.getAttribute('data-next-active');
+  const deleteMemberId = e.target.getAttribute('data-delete-member-record');
+
+  if (toggleId) {
+    const { error } = await supabase
+      .from('profiles')
+      .update({ is_active: nextActive === 'true' })
+      .eq('id', toggleId);
+    if (error) {
+      alert('Status update error: ' + error.message);
+      return;
+    }
+    await loadMemberRecords();
+  } else if (deleteMemberId) {
+    if (!confirm('Remove this member record?')) return;
+    const { error } = await supabase
+      .from('profiles')
+      .delete()
+      .eq('id', deleteMemberId);
+    if (error) {
+      alert('Remove record error: ' + error.message);
+      return;
+    }
+    await loadMemberRecords();
+  }
+});
+
+// Treasurer: Record & Confirm Member Payments
+paymentForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+
+  treasurerStatus.textContent = 'Saving payment record...';
+  const memberId = paymentMemberSelect.value;
+  const eventIdVal = paymentEventSelect.value;
+  const description = document.getElementById('payment-description').value.trim();
+  const amountDue = Number(document.getElementById('payment-amount-due').value || 0);
+  const amountPaid = Number(document.getElementById('payment-amount-paid').value || 0);
+  const paymentStatus = amountPaid >= amountDue && amountDue > 0
+    ? 'paid'
+    : amountPaid > 0
+      ? 'partial'
+      : 'unpaid';
+
+  const { error } = await supabase
+    .from('account_payments')
+    .insert([{
+      member_id: memberId,
+      event_id: eventIdVal ? Number(eventIdVal) : null,
+      description,
+      amount_due: amountDue,
+      amount_paid: amountPaid,
+      payment_status: paymentStatus,
+      confirmed_by: paymentStatus === 'paid' ? session.user.id : null,
+      confirmed_at: paymentStatus === 'paid' ? new Date().toISOString() : null
+    }]);
+
+  if (error) {
+    treasurerStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  paymentForm.reset();
+  treasurerStatus.textContent = 'Account payment entry saved.';
+  await loadPayments();
+});
+
+paymentsList?.addEventListener('click', async (e) => {
+  const paymentId = e.target.getAttribute('data-confirm-payment');
+  const amountDue = Number(e.target.getAttribute('data-amount-due') || 0);
+  if (!paymentId) return;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  const { error } = await supabase
+    .from('account_payments')
+    .update({
+      amount_paid: amountDue,
+      payment_status: 'paid',
+      confirmed_by: session?.user?.id ?? null,
+      confirmed_at: new Date().toISOString()
+    })
+    .eq('id', Number(paymentId));
+
+  if (error) {
+    alert('Confirm payment error: ' + error.message);
+    return;
+  }
+  await loadPayments();
+});
+
+// Events, RSVPs, Transport Fee Updates, RSVP Confirmation & Attendee Publishing
 eventsList.addEventListener('click', async (e) => {
   const { data: { session } } = await supabase.auth.getSession();
   const userId = session?.user?.id;
@@ -299,11 +690,15 @@ eventsList.addEventListener('click', async (e) => {
   const rsvpId = e.target.getAttribute('data-rsvp');
   const cancelId = e.target.getAttribute('data-cancel-rsvp');
   const deleteEventId = e.target.getAttribute('data-delete-event');
+  const confirmEventId = e.target.getAttribute('data-confirm-rsvp-event');
+  const confirmMemberId = e.target.getAttribute('data-confirm-rsvp-member');
+  const publishEventId = e.target.getAttribute('data-publish-attendees');
+  const editTransportEventId = e.target.getAttribute('data-edit-transport');
 
   if (rsvpId) {
     const { error } = await supabase
       .from('event_rsvps')
-      .insert({ event_id: Number(rsvpId), member_id: userId, status: 'going' });
+      .insert({ event_id: Number(rsvpId), member_id: userId, status: 'going', rsvp_status: 'pending' });
     if (error) {
       alert('RSVP error: ' + error.message);
       return;
@@ -320,12 +715,79 @@ eventsList.addEventListener('click', async (e) => {
       return;
     }
     await refreshUI();
-  } else if (deleteEventId && isAdmin) {
-    if (!confirm('Delete this event?')) return;
+  } else if (confirmEventId && confirmMemberId && isLeader) {
+    const { error } = await supabase
+      .from('event_rsvps')
+      .update({
+        rsvp_status: 'confirmed',
+        confirmed_by: userId,
+        confirmed_at: new Date().toISOString()
+      })
+      .eq('event_id', Number(confirmEventId))
+      .eq('member_id', confirmMemberId);
+    if (error) {
+      alert('Confirm RSVP error: ' + error.message);
+      return;
+    }
+    await refreshUI();
+  } else if (publishEventId && ['secretary', 'vice_secretary', 'moderator', 'vice_moderator'].includes(currentRole)) {
+    const evId = Number(publishEventId);
+    const { data: confirmedRows } = await supabase
+      .from('event_rsvps')
+      .select('member_id')
+      .eq('event_id', evId)
+      .eq('rsvp_status', 'confirmed');
+
+    const memberIds = (confirmedRows || []).map(r => r.member_id);
+    let attendeeList = [];
+    if (memberIds.length > 0) {
+      const { data: profs } = await supabase
+        .from('profiles')
+        .select('id, full_name, phone')
+        .in('id', memberIds);
+      attendeeList = (profs || []).map(p => ({ full_name: p.full_name || 'Member', phone: p.phone || '' }));
+    }
+
     const { error } = await supabase
       .from('events')
-      .delete()
-      .eq('id', Number(deleteEventId));
+      .update({
+        attendees_published: true,
+        published_attendees: attendeeList
+      })
+      .eq('id', evId);
+
+    if (error) {
+      alert('Publish attendees error: ' + error.message);
+      return;
+    }
+    alert(`Published ${attendeeList.length} confirmed attendee(s) to all members.`);
+    await refreshUI();
+  } else if (editTransportEventId && ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole)) {
+    const currentFee = e.target.getAttribute('data-current-fee') || '0';
+    const currentNotes = decodeURIComponent(e.target.getAttribute('data-current-notes') || '');
+    const newFeeInput = prompt('Enter transport fee (0 for free):', currentFee);
+    if (newFeeInput === null) return;
+    const newFee = Number(newFeeInput);
+    if (Number.isNaN(newFee) || newFee < 0) {
+      alert('Please enter a valid non-negative number.');
+      return;
+    }
+    const newNotes = prompt('Enter transport notes / pickup info (optional):', currentNotes);
+    if (newNotes === null) return;
+
+    const { error } = await supabase
+      .from('events')
+      .update({ transport_fee: newFee, transport_notes: newNotes.trim() })
+      .eq('id', Number(editTransportEventId));
+
+    if (error) {
+      alert('Update transport fee error: ' + error.message);
+      return;
+    }
+    await refreshUI();
+  } else if (deleteEventId && canDeleteItems) {
+    if (!confirm('Delete this event?')) return;
+    const { error } = await supabase.from('events').delete().eq('id', Number(deleteEventId));
     if (error) {
       alert('Delete event error: ' + error.message);
       return;
