@@ -114,11 +114,15 @@ async function refreshUI() {
     authPanel.classList.add('hidden');
     dashboard.classList.remove('hidden');
 
-    const { data: profile } = await supabase
+    const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('full_name, role, is_active')
       .eq('id', user.id)
       .single();
+
+    if (profileError) {
+      console.error('Failed to load profile role:', profileError.message);
+    }
 
     currentRole = profile?.role || 'member';
     isLeader = LEADER_ROLES.has(currentRole);
