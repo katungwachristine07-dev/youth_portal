@@ -35,7 +35,7 @@
         <input
           type="password"
           id="leader-passcode"
-          placeholder="Leader Passcode (required for any leader role)"
+          placeholder="Leader Passcode (from Moderator, required for leader roles)"
           style="display: none;"
         />
 
@@ -61,6 +61,16 @@
       <h2>Executive Oversight (Moderator &amp; Vice Moderator)</h2>
       <p class="muted">Live overview of minutes, member records, event transport fees, RSVP confirmations, and accounts.</p>
       <div id="oversight-summary" class="item"></div>
+
+      <div id="moderator-passcode-wrap" style="display: none; margin-top: 14px;">
+        <form id="passcode-form" class="admin-card">
+          <h3>Create / Update Leader Passcode (Moderator Only)</h3>
+          <label for="new-leader-passcode">Active Leader Passcode</label>
+          <input id="new-leader-passcode" type="text" required placeholder="Enter new leader passcode" />
+          <button type="submit">Save Leader Passcode</button>
+        </form>
+        <p id="passcode-status" class="muted"></p>
+      </div>
     </section>
 
     <!-- Organising Secretary: Create Events & Set Transport Fees Before Members RSVP -->
@@ -78,7 +88,7 @@
         <label for="event-location">Location</label>
         <input id="event-location" type="text" required placeholder="Youth Hub Hall / Online" />
 
-        <label for="event-transport-fee">Transport Fee (KES / amount, 0 if free)</label>
+        <label for="event-transport-fee">Transport Fee (0 if free)</label>
         <input id="event-transport-fee" type="number" step="0.01" min="0" value="0" />
 
         <label for="event-transport-notes">Transport Notes (pickup point / instructions)</label>
@@ -168,7 +178,7 @@
       </div>
     </section>
 
-    <!-- Shared Announcements (All leaders can post; Secretary/Vice & Moderator/Vice see all) -->
+    <!-- Shared Announcements -->
     <section class="card">
       <h2>Announcements</h2>
       <div id="announcement-composer-wrap" style="display: none; margin-bottom: 14px;">
@@ -193,7 +203,7 @@
       <div id="events-list"></div>
     </section>
 
-    <!-- Meeting Minutes (Visible to all signed-in users; written by Secretary & Vice Secretary) -->
+    <!-- Meeting Minutes -->
     <section id="minutes-section" class="card hidden">
       <h2>Meeting Minutes</h2>
       <div id="minutes-list"></div>

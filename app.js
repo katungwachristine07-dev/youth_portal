@@ -2,7 +2,6 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const SUPABASE_URL = 'https://drmjxwjarwroyqziuizj.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_esuzcGoii3qtCusqevWaRQ_6P14l6hQ';
-const LEADER_PASSCODE = 'YOUTH-LEADER-2026'; // Must match expected_code in Supabase handle_new_user()
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const LEADER_ROLES = new Set([
@@ -39,6 +38,11 @@ const signoutBtn = document.getElementById('signout-btn');
 // Role-specific sections
 const oversightPanel = document.getElementById('oversight-panel');
 const oversightSummary = document.getElementById('oversight-summary');
+const moderatorPasscodeWrap = document.getElementById('moderator-passcode-wrap');
+const passcodeForm = document.getElementById('passcode-form');
+const newLeaderPasscodeInput = document.getElementById('new-leader-passcode');
+const passcodeStatus = document.getElementById('passcode-status');
+
 const osPanel = document.getElementById('os-panel');
 const osStatus = document.getElementById('os-status');
 const eventForm = document.getElementById('event-form');
@@ -88,6 +92,9 @@ function setRolePanels(user) {
   const canTreasurer = ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
 
   if (oversightPanel) oversightPanel.style.display = canOversight ? 'block' : 'none';
+  if (moderatorPasscodeWrap) {
+    moderatorPasscodeWrap.style.display = currentRole === 'moderator' ? 'block' : 'none';
+  }
   if (osPanel) osPanel.style.display = canOS ? 'block' : 'none';
   if (secretaryPanel) secretaryPanel.style.display = canSecretary ? 'block' : 'none';
   if (treasurerPanel) treasurerPanel.style.display = canTreasurer ? 'block' : 'none';
@@ -144,6 +151,22 @@ async function refreshUI() {
   }
   if (['moderator', 'vice_moderator'].includes(currentRole)) {
     await loadOversightSummary();
+  }
+  if (currentRole === 'moderator') {
+    await loadLeaderPasscode();
+  }
+}
+
+async function loadLeaderPasscode() {
+  if (!newLeaderPasscodeInput) return;
+  const { data, error } = await supabase
+    .from('app_settings')
+    .select('value')
+    .eq('key', 'leader_passcode')
+    .single();
+
+  if (!error && data?.value) {
+    newLeaderPasscodeInput.value = data.value;
   }
 }
 
@@ -232,7 +255,6 @@ async function loadEvents(user) {
           ? `<button type="button" data-edit-transport="${ev.id}" data-current-fee="${ev.transport_fee ?? 0}" data-current-notes="${encodeURIComponent(ev.transport_notes || '')}">Set Transport Fee</button>`
           : '';
 
-        // Published attendee list visible to all members once Secretary publishes it
         let publicAttendeesHtml = '';
         if (ev.attendees_published && Array.isArray(ev.published_attendees) && ev.published_attendees.length > 0) {
           publicAttendeesHtml = `
@@ -245,7 +267,6 @@ async function loadEvents(user) {
           `;
         }
 
-        // Leader RSVP & confirmation view
         let leaderRsvpSection = '';
         if (canConfirmRsvp) {
           const rowsHtml = eventRsvps.length
@@ -416,6 +437,33 @@ async function loadOversightSummary() {
   `;
 }
 
+// Moderator passcode save
+passcodeForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+
+  const updatedCode = newLeaderPasscodeInput.value.trim();
+  if (!updatedCode) {
+    passcodeStatus.textContent = 'Please enter a leader passcode.';
+    return;
+  }
+
+  passcodeStatus.textContent = 'Saving leader passcode...';
+  const { error } = await supabase
+    .from('app_settings')
+    .upsert({
+      key: 'leader_passcode',
+      value: updatedCode,
+      updated_by: session.user.id,
+      updated_at: new Date().toISOString()
+    });
+
+  passcodeStatus.textContent = error
+    ? `Error: ${error.message}`
+    : 'Leader passcode saved. New leader sign-ups must match this passcode.';
+});
+
 // Auth listeners
 authForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -440,8 +488,8 @@ signupBtn.addEventListener('click', async () => {
     return;
   }
 
-  if (LEADER_ROLES.has(role) && leader_passcode !== LEADER_PASSCODE) {
-    statusMsg.textContent = 'Invalid Leader Passcode. Select Member or enter the approved leader passcode.';
+  if (LEADER_ROLES.has(role) && !leader_passcode) {
+    statusMsg.textContent = 'Please enter the Leader Passcode provided by the Moderator.';
     return;
   }
 
