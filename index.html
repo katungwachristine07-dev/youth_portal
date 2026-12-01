@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Youth Hub Portal</title>
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <header class="topbar">
@@ -74,6 +74,7 @@
             <button type="button" class="nav-topic active" data-topic="announcements">Announcements</button>
             <button type="button" class="nav-topic" data-topic="events">Events &amp; RSVPs</button>
             <button type="button" class="nav-topic hidden" data-topic="minutes" data-requires-auth="true">Meeting Minutes</button>
+            <button type="button" class="nav-topic hidden" data-topic="financial-reports" data-requires-auth="true">Financial Reports</button>
             <button type="button" class="nav-topic hidden" data-topic="os" data-role-group="os">Organising Secretary</button>
             <button type="button" class="nav-topic hidden" data-topic="secretary-minutes" data-role-group="secretary">Post Meeting Minutes</button>
             <button type="button" class="nav-topic hidden" data-topic="secretary-attendance" data-role-group="secretary">Event Attendance List</button>
@@ -118,6 +119,15 @@
             <div id="minutes-section" class="hidden">
               <h2>Meeting Minutes</h2>
               <div id="minutes-list"></div>
+            </div>
+          </div>
+
+          <!-- Topic: Published Financial / Transaction Reports (Visible to All Signed-In Members) -->
+          <div id="topic-financial-reports" class="card topic-view hidden">
+            <div id="financial-reports-section" class="hidden">
+              <h2>Published Treasury &amp; Transaction Reports</h2>
+              <p class="muted">Official financial summaries and project group sales reports posted by the Treasurer.</p>
+              <div id="financial-reports-list"></div>
             </div>
           </div>
 
@@ -230,11 +240,26 @@
             </div>
           </div>
 
-          <!-- Treasurer Sub-Page 1: Account Summary & Group Sales Performance -->
+          <!-- Treasurer Sub-Page 1: Account Summary, Group Sales & Publish Report -->
           <div id="topic-treasurer-overview" class="card topic-view hidden">
             <div id="treasurer-overview-panel" style="display: none;">
               <h2>Treasurer — Total Account &amp; Group Sales</h2>
               <div id="treasurer-account-summary" class="item"></div>
+
+              <hr class="divider" />
+
+              <h3>Post Transaction Report to Members</h3>
+              <p class="muted">Publishes a snapshot of the current account balance, profits/losses, and project group sales rankings to the Financial Reports page for all members.</p>
+              <form id="post-report-form" class="stack">
+                <label for="report-title">Report Title</label>
+                <input id="report-title" type="text" required placeholder="e.g. December 2026 Financial & Project Report" />
+
+                <label for="report-notes">Treasurer Remarks / Breakdown Notes (optional)</label>
+                <textarea id="report-notes" rows="3" placeholder="Summarize key collections, project profits/losses, or upcoming targets..."></textarea>
+
+                <button type="submit" class="btn-crimson">Post Transaction Report to Members</button>
+              </form>
+              <p id="post-report-status" class="status-text"></p>
 
               <hr class="divider" />
 
@@ -337,6 +362,6 @@
     </section>
   </main>
 
-  <script type="module" src="app.js?v=6"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

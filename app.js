@@ -55,6 +55,7 @@ const topicViews = {
   announcements: document.getElementById('topic-announcements'),
   events: document.getElementById('topic-events'),
   minutes: document.getElementById('topic-minutes'),
+  'financial-reports': document.getElementById('topic-financial-reports'),
   os: document.getElementById('topic-os'),
   'secretary-minutes': document.getElementById('topic-secretary-minutes'),
   'secretary-attendance': document.getElementById('topic-secretary-attendance'),
@@ -100,6 +101,8 @@ const treasurerOverviewPanel = document.getElementById('treasurer-overview-panel
 const treasurerProjectsPanel = document.getElementById('treasurer-projects-panel');
 const treasurerPaymentsPanel = document.getElementById('treasurer-payments-panel');
 const treasurerAccountSummary = document.getElementById('treasurer-account-summary');
+const postReportForm = document.getElementById('post-report-form');
+const postReportStatus = document.getElementById('post-report-status');
 const projectTxForm = document.getElementById('project-tx-form');
 const projectTxStatus = document.getElementById('project-tx-status');
 const projectGroupPerformanceEl = document.getElementById('project-group-performance');
@@ -109,6 +112,9 @@ const paymentForm = document.getElementById('payment-form');
 const paymentMemberSelect = document.getElementById('payment-member-id');
 const paymentEventSelect = document.getElementById('payment-event-id');
 const paymentsList = document.getElementById('payments-list');
+
+const financialReportsSection = document.getElementById('financial-reports-section');
+const financialReportsList = document.getElementById('financial-reports-list');
 
 const announcementComposerWrap = document.getElementById('announcement-composer-wrap');
 const adminStatus = document.getElementById('admin-status');
@@ -128,6 +134,14 @@ let activeTopic = 'announcements';
 let cachedEvents = [];
 let cachedProfiles = [];
 let attendanceDraftByEvent = new Map();
+let latestFinancialSnapshot = {
+  totalAccountMoney: 0,
+  memberPaymentsTotal: 0,
+  totalSales: 0,
+  totalProfit: 0,
+  totalLoss: 0,
+  rankedGroups: []
+};
 
 function syncRolePasscodeField() {
   if (!signupRoleSelect || !leaderPasscodeInput) return;
@@ -143,7 +157,7 @@ syncRolePasscodeField();
 
 function isTopicAllowed(topicKey, user) {
   if (topicKey === 'announcements' || topicKey === 'events') return true;
-  if (topicKey === 'minutes') return Boolean(user);
+  if (topicKey === 'minutes' || topicKey === 'financial-reports') return Boolean(user);
   if (topicKey === 'os') return ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
   if (
     topicKey === 'secretary-minutes' ||
@@ -205,6 +219,7 @@ function setRolePanels(user) {
   if (treasurerPaymentsPanel) treasurerPaymentsPanel.style.display = canTreasurer ? 'block' : 'none';
   if (announcementComposerWrap) announcementComposerWrap.style.display = isLeader ? 'block' : 'none';
   if (minutesSection) minutesSection.classList.toggle('hidden', !user);
+  if (financialReportsSection) financialReportsSection.classList.toggle('hidden', !user);
 
   topicButtons.forEach(btn => {
     const key = btn.getAttribute('data-topic');
@@ -262,6 +277,7 @@ async function refreshUI() {
 
   if (user) {
     await loadMinutes();
+    await loadFinancialReports();
   }
   if (canManageSecretariat) {
     await loadMemberRecords();
@@ -462,6 +478,78 @@ async function loadMinutes() {
       `).join('')
     : '<p class="muted">No meeting minutes posted yet.</p>';
 }
+
+// Published Transaction Reports — readable by all signed-in members
+async function loadFinancialReports() {
+  if (!financialReportsList) return;
+  const { data, error } = await supabase
+    .from('transaction_reports')
+    .select('id, title, notes, total_account_money, member_payments_total, total_sales, total_profit, total_loss, group_rankings, created_at')
+    .order('created_at', { ascending: false });
+
+  if (error) {
+    financialReportsList.innerHTML = `<p class="muted">Could not load published transaction reports.</p>`;
+    return;
+  }
+
+  const reports = data || [];
+  financialReportsList.innerHTML = reports.length
+    ? reports.map(rep => {
+        const rankings = Array.isArray(rep.group_rankings) ? rep.group_rankings : [];
+        const rankingsHtml = rankings.length
+          ? `<div style="margin-top: 8px; padding: 8px 12px; background: #eef4fc; border-left: 4px solid #16498a; border-radius: 6px;">
+              <strong>Project Group Sales Performance:</strong>
+              <ul style="margin: 6px 0 0 18px;">
+                ${rankings.map((g, idx) => `
+                  <li>
+                    <strong>#${idx + 1} ${g.groupName}</strong> (${g.projectName}) —
+                    Sales: <strong>${Number(g.totalSales || 0).toFixed(2)}</strong> |
+                    Profits: ${Number(g.profit || 0).toFixed(2)} |
+                    Losses: ${Number(g.loss || 0).toFixed(2)}
+                  </li>
+                `).join('')}
+              </ul>
+            </div>`
+          : '';
+
+        return `
+          <div class="item">
+            <strong>${rep.title}</strong>
+            <span class="muted"> — Posted ${new Date(rep.created_at).toLocaleString()}</span>
+            <p style="margin-top: 8px;">
+              <strong>Total Money in Account:</strong> <span style="color: #0f294a; font-weight: 700;">${Number(rep.total_account_money || 0).toFixed(2)}</span>
+            </p>
+            <p class="muted">
+              Member Payments Collected: <strong>${Number(rep.member_payments_total || 0).toFixed(2)}</strong> |
+              Total Project Sales: <strong>${Number(rep.total_sales || 0).toFixed(2)}</strong> |
+              Total Profits: <strong style="color: #16498a;">+${Number(rep.total_profit || 0).toFixed(2)}</strong> |
+              Total Losses: <strong style="color: #c81e2b;">-${Number(rep.total_loss || 0).toFixed(2)}</strong>
+            </p>
+            ${rep.notes ? `<p>${rep.notes}</p>` : ''}
+            ${rankingsHtml}
+            ${canManageFinance ? `<button type="button" class="btn-crimson" style="margin-top: 8px;" data-delete-report="${rep.id}">Delete Report</button>` : ''}
+          </div>
+        `;
+      }).join('')
+    : '<p class="muted">No transaction reports have been posted yet.</p>';
+}
+
+financialReportsList?.addEventListener('click', async (e) => {
+  const reportId = e.target.getAttribute('data-delete-report');
+  if (!reportId || !canManageFinance) return;
+  if (!confirm('Delete this published transaction report?')) return;
+
+  const { error } = await supabase
+    .from('transaction_reports')
+    .delete()
+    .eq('id', Number(reportId));
+
+  if (error) {
+    alert('Delete report error: ' + error.message);
+    return;
+  }
+  await loadFinancialReports();
+});
 
 async function loadMemberRecords() {
   if (!canManageSecretariat || !memberRecordsList) {
@@ -756,6 +844,16 @@ async function loadProjectTransactionsAndPerformance() {
   });
 
   const totalAccountMoney = memberPaymentsTotal + projectNetCash;
+  const rankedGroups = [...groupStatsMap.values()].sort((a, b) => b.totalSales - a.totalSales);
+
+  latestFinancialSnapshot = {
+    totalAccountMoney,
+    memberPaymentsTotal,
+    totalSales,
+    totalProfit,
+    totalLoss,
+    rankedGroups
+  };
 
   treasurerAccountSummary.innerHTML = `
     <p><strong>Total Money in Account:</strong> <span style="font-size: 1.15rem; color: #0f294a;">${totalAccountMoney.toFixed(2)}</span></p>
@@ -766,8 +864,6 @@ async function loadProjectTransactionsAndPerformance() {
       Total Losses: <strong style="color: #c81e2b;">-${totalLoss.toFixed(2)}</strong>
     </p>
   `;
-
-  const rankedGroups = [...groupStatsMap.values()].sort((a, b) => b.totalSales - a.totalSales);
 
   projectGroupPerformanceEl.innerHTML = rankedGroups.length
     ? rankedGroups.map((g, index) => `
@@ -808,6 +904,43 @@ async function loadProjectTransactionsAndPerformance() {
       }).join('')
     : '<p class="muted">No project transactions recorded yet.</p>';
 }
+
+postReportForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!canManageFinance) return;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+
+  postReportStatus.textContent = 'Posting transaction report to members...';
+  await loadProjectTransactionsAndPerformance();
+
+  const title = document.getElementById('report-title').value.trim();
+  const notes = document.getElementById('report-notes').value.trim();
+
+  const { error } = await supabase
+    .from('transaction_reports')
+    .insert([{
+      title,
+      notes,
+      total_account_money: latestFinancialSnapshot.totalAccountMoney,
+      member_payments_total: latestFinancialSnapshot.memberPaymentsTotal,
+      total_sales: latestFinancialSnapshot.totalSales,
+      total_profit: latestFinancialSnapshot.totalProfit,
+      total_loss: latestFinancialSnapshot.totalLoss,
+      group_rankings: latestFinancialSnapshot.rankedGroups,
+      posted_by: session.user.id
+    }]);
+
+  if (error) {
+    postReportStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  postReportForm.reset();
+  postReportStatus.textContent = 'Transaction report posted! All members can now view it under Financial Reports.';
+  await loadFinancialReports();
+});
 
 projectTxForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
