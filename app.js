@@ -19,31 +19,12 @@ const adminStatus = document.getElementById('admin-status');
 const announcementForm = document.getElementById('announcement-form');
 const eventForm = document.getElementById('event-form');
 
-async function syncAdminPanel(session) {
-  if (!adminPanel) return;
-
-  if (!session?.user) {
-    adminPanel.style.display = 'none';
-    return;
-  }
-
-  const { data: profile, error } = await supabase
-    .from('profiles')
-    .select('role')
-    .eq('id', session.user.id)
-    .single();
-
-  if (error || profile?.role !== 'admin') {
-    adminPanel.style.display = 'none';
-    return;
-  }
-
-  adminPanel.style.display = 'block';
-}
+let isAdmin = false;
 
 async function refreshUI() {
   const { data: { session } } = await supabase.auth.getSession();
   const user = session?.user ?? null;
+  isAdmin = false;
 
   if (user) {
     authPanel.classList.add('hidden');
@@ -53,14 +34,20 @@ async function refreshUI() {
       .select('full_name, role')
       .eq('id', user.id)
       .single();
-    greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${profile?.role || 'member'})`;
+
+    const role = profile?.role || 'member';
+    isAdmin = role === 'admin';
+    greetingEl.textContent = `Welcome, ${profile?.full_name || user.email} (${role})`;
   } else {
     authPanel.classList.remove('hidden');
     dashboard.classList.add('hidden');
     greetingEl.textContent = '';
   }
 
-  await syncAdminPanel(session);
+  if (adminPanel) {
+    adminPanel.style.display = isAdmin ? 'block' : 'none';
+  }
+
   await loadAnnouncements();
   await loadEvents(user);
 }
@@ -75,11 +62,13 @@ async function loadAnnouncements() {
     announcementsList.innerHTML = `<p class="muted">Could not load announcements.</p>`;
     return;
   }
+
   announcementsList.innerHTML = data.length
     ? data.map(a => `
         <div class="item">
           <strong>${a.title}</strong> <span class="muted">${a.is_public ? '(Public)' : '(Members Only)'}</span>
           <p>${a.body}</p>
+          ${isAdmin ? `<button type="button" data-delete-announcement="${a.id}">Delete</button>` : ''}
         </div>
       `).join('')
     : '<p class="muted">No announcements yet.</p>';
@@ -113,13 +102,19 @@ async function loadEvents(user) {
         const actionBtn = !user
           ? `<span class="muted">Sign in to RSVP</span>`
           : going
-            ? `<button data-cancel-rsvp="${ev.id}">Cancel RSVP</button>`
-            : `<button data-rsvp="${ev.id}">RSVP Going</button>`;
+            ? `<button type="button" data-cancel-rsvp="${ev.id}">Cancel RSVP</button>`
+            : `<button type="button" data-rsvp="${ev.id}">RSVP Going</button>`;
+        const deleteBtn = isAdmin
+          ? `<button type="button" data-delete-event="${ev.id}">Delete Event</button>`
+          : '';
         return `
           <div class="item">
             <strong>${ev.title}</strong> — <span class="muted">${ev.location} (${new Date(ev.event_date).toLocaleString()})</span>
             <p>${ev.description || ''}</p>
-            ${actionBtn}
+            <div class="row">
+              ${actionBtn}
+              ${deleteBtn}
+            </div>
           </div>
         `;
       }).join('')
@@ -185,6 +180,23 @@ eventForm?.addEventListener('submit', async (e) => {
   await loadEvents((await supabase.auth.getSession()).data.session?.user ?? null);
 });
 
+announcementsList.addEventListener('click', async (e) => {
+  const deleteId = e.target.getAttribute('data-delete-announcement');
+  if (!deleteId || !isAdmin) return;
+  if (!confirm('Delete this announcement?')) return;
+
+  const { error } = await supabase
+    .from('announcements')
+    .delete()
+    .eq('id', Number(deleteId));
+
+  if (error) {
+    alert('Delete error: ' + error.message);
+    return;
+  }
+  await loadAnnouncements();
+});
+
 signupBtn.addEventListener('click', async () => {
   statusMsg.textContent = 'Creating account...';
   const full_name = document.getElementById('full-name').value.trim();
@@ -215,6 +227,7 @@ eventsList.addEventListener('click', async (e) => {
 
   const rsvpId = e.target.getAttribute('data-rsvp');
   const cancelId = e.target.getAttribute('data-cancel-rsvp');
+  const deleteEventId = e.target.getAttribute('data-delete-event');
 
   if (rsvpId) {
     const { error } = await supabase
@@ -233,6 +246,17 @@ eventsList.addEventListener('click', async (e) => {
       .eq('member_id', userId);
     if (error) {
       alert('Cancel error: ' + error.message);
+      return;
+    }
+    await refreshUI();
+  } else if (deleteEventId && isAdmin) {
+    if (!confirm('Delete this event?')) return;
+    const { error } = await supabase
+      .from('events')
+      .delete()
+      .eq('id', Number(deleteEventId));
+    if (error) {
+      alert('Delete event error: ' + error.message);
       return;
     }
     await refreshUI();
