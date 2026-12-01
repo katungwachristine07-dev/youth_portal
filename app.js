@@ -20,6 +20,12 @@ const SECRETARIAT_AND_OVERSIGHT_ROLES = new Set([
   'vice_moderator'
 ]);
 
+const FINANCE_ROLES = new Set([
+  'treasurer',
+  'moderator',
+  'vice_moderator'
+]);
+
 const ROLE_LABELS = {
   member: 'Member',
   moderator: 'Moderator',
@@ -50,7 +56,9 @@ const topicViews = {
   events: document.getElementById('topic-events'),
   minutes: document.getElementById('topic-minutes'),
   os: document.getElementById('topic-os'),
-  secretary: document.getElementById('topic-secretary'),
+  'secretary-minutes': document.getElementById('topic-secretary-minutes'),
+  'secretary-attendance': document.getElementById('topic-secretary-attendance'),
+  'secretary-members': document.getElementById('topic-secretary-members'),
   treasurer: document.getElementById('topic-treasurer'),
   oversight: document.getElementById('topic-oversight')
 };
@@ -67,12 +75,12 @@ const osPanel = document.getElementById('os-panel');
 const osStatus = document.getElementById('os-status');
 const eventForm = document.getElementById('event-form');
 
-const secretaryPanel = document.getElementById('secretary-panel');
-const secretaryStatus = document.getElementById('secretary-status');
+const secretaryMinutesPanel = document.getElementById('secretary-minutes-panel');
+const secretaryMinutesStatus = document.getElementById('secretary-minutes-status');
 const minutesForm = document.getElementById('minutes-form');
-const memberRecordForm = document.getElementById('member-record-form');
-const memberRecordsList = document.getElementById('member-records-list');
 
+const secretaryAttendancePanel = document.getElementById('secretary-attendance-panel');
+const secretaryAttendanceStatus = document.getElementById('secretary-attendance-status');
 const eventAttendanceForm = document.getElementById('event-attendance-form');
 const attendanceEventSelect = document.getElementById('attendance-event-id');
 const attendanceMemberSelect = document.getElementById('attendance-member-select');
@@ -81,7 +89,17 @@ const attendancePersonPhoneInput = document.getElementById('attendance-person-ph
 const postEventAttendanceBtn = document.getElementById('post-event-attendance-btn');
 const attendanceDraftList = document.getElementById('attendance-draft-list');
 
+const secretaryMembersPanel = document.getElementById('secretary-members-panel');
+const secretaryMembersStatus = document.getElementById('secretary-members-status');
+const memberRecordForm = document.getElementById('member-record-form');
+const memberRecordsList = document.getElementById('member-records-list');
+
 const treasurerPanel = document.getElementById('treasurer-panel');
+const treasurerAccountSummary = document.getElementById('treasurer-account-summary');
+const projectTxForm = document.getElementById('project-tx-form');
+const projectTxStatus = document.getElementById('project-tx-status');
+const projectGroupPerformanceEl = document.getElementById('project-group-performance');
+const projectTxListEl = document.getElementById('project-tx-list');
 const treasurerStatus = document.getElementById('treasurer-status');
 const paymentForm = document.getElementById('payment-form');
 const paymentMemberSelect = document.getElementById('payment-member-id');
@@ -100,6 +118,7 @@ const minutesList = document.getElementById('minutes-list');
 let currentRole = 'member';
 let isLeader = false;
 let canManageSecretariat = false;
+let canManageFinance = false;
 let canDeleteItems = false;
 let activeTopic = 'announcements';
 let cachedEvents = [];
@@ -122,8 +141,14 @@ function isTopicAllowed(topicKey, user) {
   if (topicKey === 'announcements' || topicKey === 'events') return true;
   if (topicKey === 'minutes') return Boolean(user);
   if (topicKey === 'os') return ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
-  if (topicKey === 'secretary') return SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
-  if (topicKey === 'treasurer') return ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
+  if (
+    topicKey === 'secretary-minutes' ||
+    topicKey === 'secretary-attendance' ||
+    topicKey === 'secretary-members'
+  ) {
+    return SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
+  }
+  if (topicKey === 'treasurer') return FINANCE_ROLES.has(currentRole);
   if (topicKey === 'oversight') return ['moderator', 'vice_moderator'].includes(currentRole);
   return false;
 }
@@ -155,14 +180,16 @@ function setRolePanels(user) {
   const canOversight = ['moderator', 'vice_moderator'].includes(currentRole);
   const canSecretary = SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
   const canOS = ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
-  const canTreasurer = ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
+  const canTreasurer = FINANCE_ROLES.has(currentRole);
 
   if (oversightPanel) oversightPanel.style.display = canOversight ? 'block' : 'none';
   if (moderatorPasscodeWrap) {
     moderatorPasscodeWrap.style.display = currentRole === 'moderator' ? 'block' : 'none';
   }
   if (osPanel) osPanel.style.display = canOS ? 'block' : 'none';
-  if (secretaryPanel) secretaryPanel.style.display = canSecretary ? 'block' : 'none';
+  if (secretaryMinutesPanel) secretaryMinutesPanel.style.display = canSecretary ? 'block' : 'none';
+  if (secretaryAttendancePanel) secretaryAttendancePanel.style.display = canSecretary ? 'block' : 'none';
+  if (secretaryMembersPanel) secretaryMembersPanel.style.display = canSecretary ? 'block' : 'none';
   if (treasurerPanel) treasurerPanel.style.display = canTreasurer ? 'block' : 'none';
   if (announcementComposerWrap) announcementComposerWrap.style.display = isLeader ? 'block' : 'none';
   if (minutesSection) minutesSection.classList.toggle('hidden', !user);
@@ -182,6 +209,7 @@ async function refreshUI() {
   currentRole = 'member';
   isLeader = false;
   canManageSecretariat = false;
+  canManageFinance = false;
   canDeleteItems = false;
 
   if (user) {
@@ -201,6 +229,7 @@ async function refreshUI() {
     currentRole = profile?.role || 'member';
     isLeader = LEADER_ROLES.has(currentRole);
     canManageSecretariat = SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
+    canManageFinance = FINANCE_ROLES.has(currentRole);
     canDeleteItems = canManageSecretariat;
 
     const label = ROLE_LABELS[currentRole] || currentRole;
@@ -227,9 +256,10 @@ async function refreshUI() {
     populateAttendanceControls();
     renderAttendanceDraftList();
   }
-  if (['treasurer', 'moderator', 'vice_moderator'].includes(currentRole)) {
+  if (canManageFinance) {
     await populatePaymentDropdowns();
     await loadPayments();
+    await loadProjectTransactionsAndPerformance();
   }
   if (['moderator', 'vice_moderator'].includes(currentRole)) {
     await loadOversightSummary();
@@ -341,7 +371,6 @@ async function loadEvents(user) {
           ? `<button type="button" data-edit-transport="${ev.id}" data-current-fee="${ev.transport_fee ?? 0}" data-current-notes="${encodeURIComponent(ev.transport_notes || '')}">Set Transport Fee</button>`
           : '';
 
-        // Posted Event Attendance List — visible to everyone including members
         let publicAttendeesHtml = '';
         if (ev.attendees_published && Array.isArray(ev.published_attendees) && ev.published_attendees.length > 0) {
           publicAttendeesHtml = `
@@ -354,7 +383,6 @@ async function loadEvents(user) {
           `;
         }
 
-        // Leader RSVP recording view — strictly for Secretary, Vice Secretary, Moderator, Vice Moderator
         let leaderRsvpSection = '';
         if (canConfirmRsvp) {
           const rowsHtml = eventRsvps.length
@@ -423,7 +451,6 @@ async function loadMinutes() {
     : '<p class="muted">No meeting minutes posted yet.</p>';
 }
 
-// Registered Members Directory — only called for Secretary, Vice Secretary, Moderator, Vice Moderator
 async function loadMemberRecords() {
   if (!canManageSecretariat || !memberRecordsList) {
     if (memberRecordsList) memberRecordsList.innerHTML = '';
@@ -535,14 +562,14 @@ eventAttendanceForm?.addEventListener('submit', (e) => {
 
   const evId = Number(attendanceEventSelect?.value);
   if (!evId) {
-    secretaryStatus.textContent = 'Please select an event first.';
+    secretaryAttendanceStatus.textContent = 'Please select an event first.';
     return;
   }
 
   const nameVal = attendancePersonNameInput?.value.trim() || '';
   const phoneVal = attendancePersonPhoneInput?.value.trim() || '';
   if (!nameVal) {
-    secretaryStatus.textContent = 'Please select a member or enter an attendee name.';
+    secretaryAttendanceStatus.textContent = 'Please select a member or enter an attendee name.';
     return;
   }
 
@@ -554,7 +581,7 @@ eventAttendanceForm?.addEventListener('submit', (e) => {
   if (attendancePersonPhoneInput) attendancePersonPhoneInput.value = '';
   if (attendanceMemberSelect) attendanceMemberSelect.value = '';
 
-  secretaryStatus.textContent = `Added ${nameVal} to event attendance list. Click "Post Attendance List to Events" to publish.`;
+  secretaryAttendanceStatus.textContent = `Added ${nameVal} to event attendance list. Click "Post Attendance List to Events" to publish.`;
   renderAttendanceDraftList();
 });
 
@@ -572,12 +599,12 @@ postEventAttendanceBtn?.addEventListener('click', async () => {
   if (!canManageSecretariat) return;
   const evId = Number(attendanceEventSelect?.value);
   if (!evId) {
-    secretaryStatus.textContent = 'Please select an event first.';
+    secretaryAttendanceStatus.textContent = 'Please select an event first.';
     return;
   }
 
   const attendeeList = getAttendanceListForEvent(evId);
-  secretaryStatus.textContent = 'Posting event attendance list...';
+  secretaryAttendanceStatus.textContent = 'Posting event attendance list...';
 
   const { error } = await supabase
     .from('events')
@@ -588,11 +615,11 @@ postEventAttendanceBtn?.addEventListener('click', async () => {
     .eq('id', evId);
 
   if (error) {
-    secretaryStatus.textContent = `Error posting attendance list: ${error.message}`;
+    secretaryAttendanceStatus.textContent = `Error posting attendance list: ${error.message}`;
     return;
   }
 
-  secretaryStatus.textContent = `Posted ${attendeeList.length} attendee(s) to the Events & RSVPs list.`;
+  secretaryAttendanceStatus.textContent = `Posted ${attendeeList.length} attendee(s) to the Events & RSVPs list.`;
   await loadEvents((await supabase.auth.getSession()).data.session?.user ?? null);
 });
 
@@ -627,7 +654,7 @@ async function loadPayments() {
 
   if (error) {
     paymentsList.innerHTML = `<p class="muted">Could not load account payments.</p>`;
-    return;
+    return [];
   }
 
   const { data: profiles } = await supabase
@@ -635,8 +662,9 @@ async function loadPayments() {
     .select('id, full_name');
   const nameMap = new Map((profiles || []).map(p => [p.id, p.full_name || p.id]));
 
-  paymentsList.innerHTML = (payments || []).length
-    ? payments.map(pay => `
+  const rows = payments || [];
+  paymentsList.innerHTML = rows.length
+    ? rows.map(pay => `
         <div class="item">
           <strong>${nameMap.get(pay.member_id) || 'Member'}</strong> — ${pay.description}
           <p class="muted">Due: ${Number(pay.amount_due).toFixed(2)} | Paid: ${Number(pay.amount_paid).toFixed(2)} | Status: <strong>${pay.payment_status}</strong></p>
@@ -644,7 +672,186 @@ async function loadPayments() {
         </div>
       `).join('')
     : '<p class="muted">No account payment entries yet.</p>';
+
+  return rows;
 }
+
+async function loadProjectTransactionsAndPerformance() {
+  if (!treasurerAccountSummary || !projectGroupPerformanceEl || !projectTxListEl) return;
+
+  const [{ data: txRows, error: txError }, { data: paymentRows }] = await Promise.all([
+    supabase
+      .from('project_transactions')
+      .select('id, project_name, group_name, entry_type, sales_amount, amount, notes, created_at')
+      .order('created_at', { ascending: false }),
+    supabase
+      .from('account_payments')
+      .select('amount_paid')
+  ]);
+
+  if (txError) {
+    projectTxListEl.innerHTML = `<p class="muted">Could not load project transactions (${txError.message}).</p>`;
+    return;
+  }
+
+  const txs = txRows || [];
+  const memberPaymentsTotal = (paymentRows || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+
+  let totalSales = 0;
+  let totalProfit = 0;
+  let totalLoss = 0;
+  let projectNetCash = 0;
+
+  const groupStatsMap = new Map();
+
+  txs.forEach(tx => {
+    const sales = Number(tx.sales_amount || 0);
+    const amt = Number(tx.amount || 0);
+    const projectName = tx.project_name || 'Untitled Project';
+    const groupName = tx.group_name || 'General Group';
+
+    totalSales += sales;
+
+    if (tx.entry_type === 'profit') {
+      totalProfit += amt;
+      projectNetCash += amt;
+    } else if (tx.entry_type === 'sale') {
+      projectNetCash += amt;
+    } else if (tx.entry_type === 'loss') {
+      totalLoss += amt;
+      projectNetCash -= amt;
+    } else if (tx.entry_type === 'expense') {
+      projectNetCash -= amt;
+    }
+
+    const key = `${projectName}|||${groupName}`;
+    if (!groupStatsMap.has(key)) {
+      groupStatsMap.set(key, {
+        projectName,
+        groupName,
+        totalSales: 0,
+        profit: 0,
+        loss: 0,
+        transactionsCount: 0
+      });
+    }
+
+    const entry = groupStatsMap.get(key);
+    entry.totalSales += sales;
+    if (tx.entry_type === 'profit') entry.profit += amt;
+    if (tx.entry_type === 'loss') entry.loss += amt;
+    entry.transactionsCount += 1;
+  });
+
+  const totalAccountMoney = memberPaymentsTotal + projectNetCash;
+
+  treasurerAccountSummary.innerHTML = `
+    <p><strong>Total Money in Account:</strong> <span style="font-size: 1.15rem; color: #0f294a;">${totalAccountMoney.toFixed(2)}</span></p>
+    <p class="muted">
+      Member Payments Collected: <strong>${memberPaymentsTotal.toFixed(2)}</strong> |
+      Total Project Sales: <strong>${totalSales.toFixed(2)}</strong> |
+      Total Profits: <strong style="color: #16498a;">+${totalProfit.toFixed(2)}</strong> |
+      Total Losses: <strong style="color: #c81e2b;">-${totalLoss.toFixed(2)}</strong>
+    </p>
+  `;
+
+  const rankedGroups = [...groupStatsMap.values()].sort((a, b) => b.totalSales - a.totalSales);
+
+  projectGroupPerformanceEl.innerHTML = rankedGroups.length
+    ? rankedGroups.map((g, index) => `
+        <div class="item">
+          <strong>#${index + 1} ${g.groupName}</strong> — <span class="muted">Project: ${g.projectName}</span>
+          <p>
+            <strong>Sales Recorded: ${g.totalSales.toFixed(2)}</strong> |
+            Profits: <strong>${g.profit.toFixed(2)}</strong> |
+            Losses: <strong>${g.loss.toFixed(2)}</strong> |
+            Entries: <strong>${g.transactionsCount}</strong>
+          </p>
+        </div>
+      `).join('')
+    : '<p class="muted">No project group sales recorded yet.</p>';
+
+  projectTxListEl.innerHTML = txs.length
+    ? txs.map(tx => {
+        const isNegative = tx.entry_type === 'loss' || tx.entry_type === 'expense';
+        const sign = isNegative ? '-' : '+';
+        const typeLabel = {
+          sale: 'Sale',
+          profit: 'Profit',
+          loss: 'Loss',
+          expense: 'Expense'
+        }[tx.entry_type] || tx.entry_type;
+
+        return `
+          <div class="item">
+            <strong>${tx.project_name}</strong> — <span class="muted">Group: ${tx.group_name} (${typeLabel})</span>
+            <p>
+              Account Impact: <strong style="color: ${isNegative ? '#c81e2b' : '#16498a'};">${sign}${Number(tx.amount || 0).toFixed(2)}</strong> |
+              Sales: <strong>${Number(tx.sales_amount || 0).toFixed(2)}</strong>
+            </p>
+            ${tx.notes ? `<p class="muted">${tx.notes}</p>` : ''}
+            ${canManageFinance ? `<button type="button" data-delete-project-tx="${tx.id}">Delete Entry</button>` : ''}
+          </div>
+        `;
+      }).join('')
+    : '<p class="muted">No project transactions recorded yet.</p>';
+}
+
+projectTxForm?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!canManageFinance) return;
+
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.user) return;
+
+  projectTxStatus.textContent = 'Saving project transaction...';
+  const projectName = document.getElementById('project-tx-name').value.trim();
+  const groupName = document.getElementById('project-group-name').value.trim() || 'General Group';
+  const entryType = document.getElementById('project-tx-type').value;
+  const salesAmount = Number(document.getElementById('project-tx-sales').value || 0);
+  const amount = Number(document.getElementById('project-tx-amount').value || 0);
+  const notes = document.getElementById('project-tx-notes').value.trim();
+
+  const { error } = await supabase
+    .from('project_transactions')
+    .insert([{
+      project_name: projectName,
+      group_name: groupName,
+      entry_type: entryType,
+      sales_amount: salesAmount,
+      amount: amount,
+      notes,
+      recorded_by: session.user.id
+    }]);
+
+  if (error) {
+    projectTxStatus.textContent = `Error: ${error.message}`;
+    return;
+  }
+
+  projectTxForm.reset();
+  document.getElementById('project-tx-sales').value = '0';
+  document.getElementById('project-tx-amount').value = '0';
+  projectTxStatus.textContent = 'Project transaction saved and totals updated.';
+  await loadProjectTransactionsAndPerformance();
+});
+
+projectTxListEl?.addEventListener('click', async (e) => {
+  const txId = e.target.getAttribute('data-delete-project-tx');
+  if (!txId || !canManageFinance) return;
+  if (!confirm('Delete this project transaction?')) return;
+
+  const { error } = await supabase
+    .from('project_transactions')
+    .delete()
+    .eq('id', Number(txId));
+
+  if (error) {
+    alert('Delete error: ' + error.message);
+    return;
+  }
+  await loadProjectTransactionsAndPerformance();
+});
 
 async function loadOversightSummary() {
   if (!oversightSummary) return;
@@ -653,22 +860,29 @@ async function loadOversightSummary() {
     { count: membersCount },
     { count: eventsCount },
     { count: minutesCount },
-    { data: payments }
+    { data: payments },
+    { data: projectTxs }
   ] = await Promise.all([
     supabase.from('profiles').select('*', { count: 'exact', head: true }),
     supabase.from('events').select('*', { count: 'exact', head: true }),
     supabase.from('meeting_minutes').select('*', { count: 'exact', head: true }),
-    supabase.from('account_payments').select('amount_paid, payment_status')
+    supabase.from('account_payments').select('amount_paid, payment_status'),
+    supabase.from('project_transactions').select('entry_type, amount, sales_amount')
   ]);
 
-  const totalCollected = (payments || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
+  const memberPaymentsTotal = (payments || []).reduce((sum, p) => sum + Number(p.amount_paid || 0), 0);
   const confirmedCount = (payments || []).filter(p => p.payment_status === 'paid').length;
+  const projectNet = (projectTxs || []).reduce((sum, tx) => {
+    const amt = Number(tx.amount || 0);
+    return (tx.entry_type === 'loss' || tx.entry_type === 'expense') ? sum - amt : sum + amt;
+  }, 0);
+  const totalAccountMoney = memberPaymentsTotal + projectNet;
 
   oversightSummary.innerHTML = `
     <p><strong>Total Member Profiles:</strong> ${membersCount ?? 0}</p>
     <p><strong>Scheduled Events:</strong> ${eventsCount ?? 0}</p>
     <p><strong>Posted Meeting Minutes:</strong> ${minutesCount ?? 0}</p>
-    <p><strong>Recorded Payments Collected:</strong> ${totalCollected.toFixed(2)} (${confirmedCount} confirmed paid)</p>
+    <p><strong>Total Money in Account:</strong> ${totalAccountMoney.toFixed(2)} (${confirmedCount} member payments confirmed)</p>
   `;
 }
 
@@ -818,13 +1032,13 @@ eventForm?.addEventListener('submit', async (e) => {
   await refreshUI();
 });
 
-// Secretary & Vice Secretary: Post Meeting Minutes & Manage Member Records
+// Secretary Sub-Page 1: Post Meeting Minutes
 minutesForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.user) return;
 
-  secretaryStatus.textContent = 'Posting meeting minutes...';
+  secretaryMinutesStatus.textContent = 'Posting meeting minutes...';
   const title = document.getElementById('minutes-title').value.trim();
   const meetingDate = document.getElementById('minutes-date').value;
   const content = document.getElementById('minutes-content').value.trim();
@@ -834,19 +1048,20 @@ minutesForm?.addEventListener('submit', async (e) => {
     .insert([{ title, meeting_date: meetingDate, content, author_id: session.user.id }]);
 
   if (error) {
-    secretaryStatus.textContent = `Error: ${error.message}`;
+    secretaryMinutesStatus.textContent = `Error: ${error.message}`;
     return;
   }
 
   minutesForm.reset();
-  secretaryStatus.textContent = 'Meeting minutes posted.';
+  secretaryMinutesStatus.textContent = 'Meeting minutes posted.';
   await loadMinutes();
 });
 
+// Secretary Sub-Page 3: Manage Member Records
 memberRecordForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!canManageSecretariat) return;
-  secretaryStatus.textContent = 'Saving member record...';
+  secretaryMembersStatus.textContent = 'Saving member record...';
 
   const fullName = document.getElementById('member-reg-name').value.trim();
   const phone = document.getElementById('member-reg-phone').value.trim();
@@ -863,12 +1078,12 @@ memberRecordForm?.addEventListener('submit', async (e) => {
     }]);
 
   if (error) {
-    secretaryStatus.textContent = `Error: ${error.message}`;
+    secretaryMembersStatus.textContent = `Error: ${error.message}`;
     return;
   }
 
   memberRecordForm.reset();
-  secretaryStatus.textContent = 'Member record saved.';
+  secretaryMembersStatus.textContent = 'Member record saved.';
   await loadMemberRecords();
   populateAttendanceControls();
 });
@@ -942,6 +1157,7 @@ paymentForm?.addEventListener('submit', async (e) => {
   paymentForm.reset();
   treasurerStatus.textContent = 'Account payment entry saved.';
   await loadPayments();
+  await loadProjectTransactionsAndPerformance();
 });
 
 paymentsList?.addEventListener('click', async (e) => {
@@ -965,6 +1181,7 @@ paymentsList?.addEventListener('click', async (e) => {
     return;
   }
   await loadPayments();
+  await loadProjectTransactionsAndPerformance();
 });
 
 // Events, RSVPs, Transport Fee Updates, RSVP Confirmation & Attendee Publishing

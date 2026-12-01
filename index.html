@@ -75,7 +75,9 @@
             <button type="button" class="nav-topic" data-topic="events">Events &amp; RSVPs</button>
             <button type="button" class="nav-topic hidden" data-topic="minutes" data-requires-auth="true">Meeting Minutes</button>
             <button type="button" class="nav-topic hidden" data-topic="os" data-role-group="os">Organising Secretary</button>
-            <button type="button" class="nav-topic hidden" data-topic="secretary" data-role-group="secretary">Secretary Desk</button>
+            <button type="button" class="nav-topic hidden" data-topic="secretary-minutes" data-role-group="secretary">Post Meeting Minutes</button>
+            <button type="button" class="nav-topic hidden" data-topic="secretary-attendance" data-role-group="secretary">Event Attendance List</button>
+            <button type="button" class="nav-topic hidden" data-topic="secretary-members" data-role-group="secretary">Registered Members</button>
             <button type="button" class="nav-topic hidden" data-topic="treasurer" data-role-group="treasurer">Treasurer Accounts</button>
             <button type="button" class="nav-topic hidden" data-topic="oversight" data-role-group="oversight">Executive Oversight</button>
           </nav>
@@ -103,7 +105,7 @@
             <div id="announcements-list"></div>
           </div>
 
-          <!-- Topic: Events & RSVPs (Visible to Members & All Users) -->
+          <!-- Topic: Events & RSVPs -->
           <div id="topic-events" class="card topic-view hidden">
             <h2>Upcoming Events, Transport Fees &amp; RSVPs</h2>
             <div id="events-list"></div>
@@ -146,12 +148,10 @@
             </div>
           </div>
 
-          <!-- Topic: Secretary Desk (Secretary, Vice Secretary, Moderator, Vice Moderator Only) -->
-          <div id="topic-secretary" class="card topic-view hidden">
-            <div id="secretary-panel" style="display: none;">
-              <h2>Secretary &amp; Vice Secretary Workspace</h2>
-
-              <h3>Post Meeting Minutes</h3>
+          <!-- Independent Sub-Page 1: Post Meeting Minutes -->
+          <div id="topic-secretary-minutes" class="card topic-view hidden">
+            <div id="secretary-minutes-panel" style="display: none;">
+              <h2>Secretary Desk — Post Meeting Minutes</h2>
               <form id="minutes-form" class="stack">
                 <label for="minutes-title">Minutes Title</label>
                 <input id="minutes-title" type="text" required placeholder="e.g. December Executive Sitting" />
@@ -164,10 +164,14 @@
 
                 <button type="submit" class="btn-primary">Post Minutes</button>
               </form>
+              <p id="secretary-minutes-status" class="status-text"></p>
+            </div>
+          </div>
 
-              <hr class="divider" />
-
-              <h3>Register &amp; Post Event Attendance List</h3>
+          <!-- Independent Sub-Page 2: Register & Post Event Attendance List -->
+          <div id="topic-secretary-attendance" class="card topic-view hidden">
+            <div id="secretary-attendance-panel" style="display: none;">
+              <h2>Secretary Desk — Register &amp; Post Event Attendance List</h2>
               <p class="muted">Record people attending an event (from RSVPs or walk-ins) and post the attendance list to the Events page for everyone to view.</p>
               <form id="event-attendance-form" class="stack">
                 <label for="attendance-event-id">Select Event</label>
@@ -187,11 +191,18 @@
                   <button type="button" id="post-event-attendance-btn" class="btn-crimson">Post Attendance List to Events</button>
                 </div>
               </form>
+              <p id="secretary-attendance-status" class="status-text"></p>
               <div id="attendance-draft-list" style="margin-top: 12px;"></div>
+            </div>
+          </div>
 
-              <hr class="divider" />
+          <!-- Independent Sub-Page 3: Registered Members (Hidden From Regular Members) -->
+          <div id="topic-secretary-members" class="card topic-view hidden">
+            <div id="secretary-members-panel" style="display: none;">
+              <h2>Secretary Desk — Registered Members Directory</h2>
+              <p class="muted">Visible only to Secretary, Vice Secretary, Moderator, and Vice Moderator. Not visible to regular members.</p>
 
-              <h3>Register Member Record (Web &amp; Recorded Members — Hidden From Regular Members)</h3>
+              <h3>Register Member Record</h3>
               <form id="member-record-form" class="stack">
                 <label for="member-reg-name">Member Full Name</label>
                 <input id="member-reg-name" type="text" required placeholder="Member name" />
@@ -208,9 +219,11 @@
                 <button type="submit" class="btn-primary">Save Member Record</button>
               </form>
 
-              <p id="secretary-status" class="status-text"></p>
+              <p id="secretary-members-status" class="status-text"></p>
 
-              <h3>Registered Members Directory (Secretariat &amp; Oversight Only)</h3>
+              <hr class="divider" />
+
+              <h3>Registered Members List</h3>
               <div id="member-records-list"></div>
             </div>
           </div>
@@ -218,7 +231,53 @@
           <!-- Topic: Treasurer Accounts -->
           <div id="topic-treasurer" class="card topic-view hidden">
             <div id="treasurer-panel" style="display: none;">
-              <h2>Treasurer — Accounts &amp; Payment Confirmation</h2>
+              <h2>Treasurer — Accounts, Projects &amp; Group Sales</h2>
+
+              <div id="treasurer-account-summary" class="item"></div>
+
+              <hr class="divider" />
+
+              <h3>Record Project Transaction &amp; Group Sales Performance</h3>
+              <form id="project-tx-form" class="stack">
+                <label for="project-tx-name">Project Name</label>
+                <input id="project-tx-name" type="text" required placeholder="e.g. Youth Car Wash / Bake Sale" />
+
+                <label for="project-group-name">Project Group Name</label>
+                <input id="project-group-name" type="text" required placeholder="e.g. Group A — Nairobi West" />
+
+                <label for="project-tx-type">Transaction Type</label>
+                <select id="project-tx-type">
+                  <option value="sale">Sales / Income (+)</option>
+                  <option value="profit">Profit Recorded (+)</option>
+                  <option value="loss">Loss Recorded (-)</option>
+                  <option value="expense">Project Expense (-)</option>
+                </select>
+
+                <label for="project-tx-sales">Sales Revenue (for Group Sales Ranking)</label>
+                <input id="project-tx-sales" type="number" step="0.01" min="0" value="0" required />
+
+                <label for="project-tx-amount">Account Impact Amount (Profit / Sale adds; Loss / Expense subtracts)</label>
+                <input id="project-tx-amount" type="number" step="0.01" min="0" value="0" required />
+
+                <label for="project-tx-notes">Notes (optional)</label>
+                <input id="project-tx-notes" type="text" placeholder="Units sold, supplies cost, or remarks" />
+
+                <button type="submit" class="btn-primary">Save Project Transaction</button>
+              </form>
+              <p id="project-tx-status" class="status-text"></p>
+
+              <hr class="divider" />
+
+              <h3>Project Group Performance by Sales</h3>
+              <div id="project-group-performance"></div>
+
+              <hr class="divider" />
+
+              <h3>Project Transactions Ledger</h3>
+              <div id="project-tx-list"></div>
+
+              <hr class="divider" />
+
               <h3>Record Member Account / Fee Entry</h3>
               <form id="payment-form" class="stack">
                 <label for="payment-member-id">Select Member</label>
@@ -242,7 +301,7 @@
 
               <hr class="divider" />
 
-              <h3>Recorded Payments</h3>
+              <h3>Recorded Member Payments</h3>
               <div id="payments-list"></div>
             </div>
           </div>
