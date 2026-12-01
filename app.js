@@ -13,8 +13,6 @@ const LEADER_ROLES = new Set([
   'organising_secretary'
 ]);
 
-// Only Secretary, Vice Secretary, Moderator, and Vice Moderator can delete items
-// and manage/view RSVPs for recording.
 const SECRETARIAT_AND_OVERSIGHT_ROLES = new Set([
   'secretary',
   'vice_secretary',
@@ -43,6 +41,19 @@ const signupBtn = document.getElementById('signup-btn');
 const signupRoleSelect = document.getElementById('signup-role');
 const leaderPasscodeInput = document.getElementById('leader-passcode');
 const signoutBtn = document.getElementById('signout-btn');
+
+// Sidebar & Topic views
+const sidebarNav = document.getElementById('sidebar-nav');
+const topicButtons = [...document.querySelectorAll('.nav-topic[data-topic]')];
+const topicViews = {
+  announcements: document.getElementById('topic-announcements'),
+  events: document.getElementById('topic-events'),
+  minutes: document.getElementById('topic-minutes'),
+  os: document.getElementById('topic-os'),
+  secretary: document.getElementById('topic-secretary'),
+  treasurer: document.getElementById('topic-treasurer'),
+  oversight: document.getElementById('topic-oversight')
+};
 
 // Role-specific sections
 const oversightPanel = document.getElementById('oversight-panel');
@@ -82,6 +93,7 @@ let currentRole = 'member';
 let isLeader = false;
 let canManageSecretariat = false;
 let canDeleteItems = false;
+let activeTopic = 'announcements';
 
 function syncRolePasscodeField() {
   if (!signupRoleSelect || !leaderPasscodeInput) return;
@@ -94,6 +106,39 @@ function syncRolePasscodeField() {
 
 signupRoleSelect?.addEventListener('change', syncRolePasscodeField);
 syncRolePasscodeField();
+
+function isTopicAllowed(topicKey, user) {
+  if (topicKey === 'announcements' || topicKey === 'events') return true;
+  if (topicKey === 'minutes') return Boolean(user);
+  if (topicKey === 'os') return ['organising_secretary', 'moderator', 'vice_moderator'].includes(currentRole);
+  if (topicKey === 'secretary') return SECRETARIAT_AND_OVERSIGHT_ROLES.has(currentRole);
+  if (topicKey === 'treasurer') return ['treasurer', 'moderator', 'vice_moderator'].includes(currentRole);
+  if (topicKey === 'oversight') return ['moderator', 'vice_moderator'].includes(currentRole);
+  return false;
+}
+
+function selectTopic(topicKey, user) {
+  const targetTopic = isTopicAllowed(topicKey, user) ? topicKey : 'announcements';
+  activeTopic = targetTopic;
+
+  topicButtons.forEach(btn => {
+    const key = btn.getAttribute('data-topic');
+    btn.classList.toggle('active', key === activeTopic);
+  });
+
+  Object.entries(topicViews).forEach(([key, viewEl]) => {
+    if (!viewEl) return;
+    viewEl.classList.toggle('hidden', key !== activeTopic);
+  });
+}
+
+sidebarNav?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.nav-topic[data-topic]');
+  if (!btn) return;
+  const topicKey = btn.getAttribute('data-topic');
+  const { data: { session } } = await supabase.auth.getSession();
+  selectTopic(topicKey, session?.user ?? null);
+});
 
 function setRolePanels(user) {
   const canOversight = ['moderator', 'vice_moderator'].includes(currentRole);
@@ -110,6 +155,13 @@ function setRolePanels(user) {
   if (treasurerPanel) treasurerPanel.style.display = canTreasurer ? 'block' : 'none';
   if (announcementComposerWrap) announcementComposerWrap.style.display = isLeader ? 'block' : 'none';
   if (minutesSection) minutesSection.classList.toggle('hidden', !user);
+
+  topicButtons.forEach(btn => {
+    const key = btn.getAttribute('data-topic');
+    btn.classList.toggle('hidden', !isTopicAllowed(key, user));
+  });
+
+  selectTopic(activeTopic, user);
 }
 
 async function refreshUI() {
@@ -148,6 +200,7 @@ async function refreshUI() {
     dashboard?.classList.add('hidden');
     if (greetingEl) greetingEl.textContent = '';
     if (roleBadgeEl) roleBadgeEl.textContent = '';
+    activeTopic = 'announcements';
   }
 
   setRolePanels(user);
