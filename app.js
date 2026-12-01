@@ -2,6 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const SUPABASE_URL = 'https://drmjxwjarwroyqziuizj.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_esuzcGoii3qtCusqevWaRQ_6P14l6hQ';
+const LEADER_PASSCODE = 'YOUTH-LEADER-2026'; // Must match expected_code in Supabase handle_new_user()
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const authPanel = document.getElementById('auth-panel');
@@ -10,6 +11,8 @@ const greetingEl = document.getElementById('member-greeting');
 const statusMsg = document.getElementById('status-msg');
 const authForm = document.getElementById('auth-form');
 const signupBtn = document.getElementById('signup-btn');
+const signupRoleSelect = document.getElementById('signup-role');
+const leaderPasscodeInput = document.getElementById('leader-passcode');
 const signoutBtn = document.getElementById('signout-btn');
 const announcementsList = document.getElementById('announcements-list');
 const eventsList = document.getElementById('events-list');
@@ -20,6 +23,18 @@ const announcementForm = document.getElementById('announcement-form');
 const eventForm = document.getElementById('event-form');
 
 let isAdmin = false;
+
+function syncRolePasscodeField() {
+  if (!signupRoleSelect || !leaderPasscodeInput) return;
+  const isLeaderSelected = signupRoleSelect.value === 'admin';
+  leaderPasscodeInput.style.display = isLeaderSelected ? 'block' : 'none';
+  if (!isLeaderSelected) {
+    leaderPasscodeInput.value = '';
+  }
+}
+
+signupRoleSelect?.addEventListener('change', syncRolePasscodeField);
+syncRolePasscodeField();
 
 async function refreshUI() {
   const { data: { session } } = await supabase.auth.getSession();
@@ -237,12 +252,18 @@ announcementsList.addEventListener('click', async (e) => {
 signupBtn.addEventListener('click', async () => {
   const full_name = document.getElementById('full-name').value.trim();
   const phone = document.getElementById('phone').value.trim();
-  const role = document.getElementById('signup-role')?.value || 'member';
+  const role = signupRoleSelect?.value || 'member';
+  const leader_passcode = leaderPasscodeInput?.value.trim() || '';
   const email = document.getElementById('email').value.trim();
   const password = document.getElementById('password').value;
 
   if (!full_name) {
     statusMsg.textContent = 'Please enter your Full Name to create an account.';
+    return;
+  }
+
+  if (role === 'admin' && leader_passcode !== LEADER_PASSCODE) {
+    statusMsg.textContent = 'Invalid Leader Passcode. Select Member or enter the approved leader passcode.';
     return;
   }
 
@@ -256,7 +277,7 @@ signupBtn.addEventListener('click', async () => {
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { full_name, phone, role } }
+    options: { data: { full_name, phone, role, leader_passcode } }
   });
 
   statusMsg.textContent = error
