@@ -1,0 +1,18 @@
+{
+  "name": "Our Lady of the Holy Rosary — Youth Hub",
+  "short_name": "Holy Rosary",
+  "description": "Community & Leadership Portal for Our Lady of the Holy Rosary",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0f294a",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

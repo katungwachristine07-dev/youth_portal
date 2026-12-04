@@ -1492,6 +1492,13 @@ eventsList.addEventListener('click', async (e) => {
     }
     await refreshUI();
   }
+  if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch((err) => {
+      console.error('Service worker registration failed:', err);
+    });
+  });
+}
 });
 
 supabase.auth.onAuthStateChange(() => refreshUI());
