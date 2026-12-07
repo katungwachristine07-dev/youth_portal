@@ -4,15 +4,16 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Our Lady of the Holy Rosary — Youth Hub Portal</title>
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
   <link rel="manifest" href="/manifest.json" />
-<meta name="theme-color" content="#0f294a" />
-<link rel="apple-touch-icon" href="/icon.svg" />
+  <meta name="theme-color" content="#0f294a" />
+  <link rel="apple-touch-icon" href="/icon.svg" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
+        <img src="logo.png" alt="Our Lady of the Holy Rosary Logo" class="brand-logo" onerror="this.style.display='none'" />
         <span class="brand-accent" aria-hidden="true"></span>
         <h1>Our Lady of the Holy Rosary</h1>
       </div>
@@ -23,6 +24,7 @@
   <main class="container">
     <!-- Auth Card -->
     <section id="auth-panel" class="card auth-card">
+      <img src="rosary-banner.jpg" alt="Our Lady of the Holy Rosary Youth Group" class="hero-banner" onerror="this.style.display='none'" />
       <h2>Member / Leader Sign In &amp; Join</h2>
       <form id="auth-form" class="stack">
         <label for="full-name">Full Name</label>
@@ -95,6 +97,7 @@
           <!-- Topic: Home -->
           <div id="topic-home" class="card topic-view">
             <h2>Home — Our Lady of the Holy Rosary</h2>
+            <img src="rosary-banner.jpg" alt="Our Lady of the Holy Rosary Youth Group" class="hero-banner" onerror="this.style.display='none'" />
             <p class="muted">Welcome to the Our Lady of the Holy Rosary community &amp; leadership portal. Use the sidebar or shortcuts below to open a section.</p>
             <div id="home-overview-cards" class="item"></div>
             <h3>Quick Navigation</h3>
@@ -375,6 +378,6 @@
     </section>
   </main>
 
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>
